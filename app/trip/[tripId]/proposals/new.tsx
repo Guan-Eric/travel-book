@@ -1,0 +1,116 @@
+import { useState } from "react";
+import { Alert, ScrollView, Text } from "react-native";
+import { router } from "expo-router";
+import { Field } from "@/components/Field";
+import { SelectField } from "@/components/SelectField";
+import { Button } from "@/components/ui";
+import { useTripId } from "@/hooks/useTripId";
+import { useAuth } from "@/providers/AuthProvider";
+import { createProposal } from "@/services/proposals";
+import type { ProposalType } from "@/types/models";
+
+const TYPE_OPTIONS: { value: ProposalType; label: string }[] = [
+  { value: "hotel", label: "Hotel" },
+  { value: "flight", label: "Flight" },
+  { value: "activity", label: "Activity" },
+  { value: "food", label: "Food / restaurant" },
+];
+
+export default function NewProposalScreen() {
+  const tripId = useTripId();
+  const { user, ensureSignedIn, authError } = useAuth();
+  const [title, setTitle] = useState("");
+  const [type, setType] = useState<ProposalType>("activity");
+  const [link, setLink] = useState("");
+  const [price, setPrice] = useState("");
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function onCreate() {
+    if (!title.trim()) {
+      Alert.alert("Title required", "Give the proposal a name.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const authUser = await ensureSignedIn();
+      const proposal = await createProposal({
+        tripId,
+        type,
+        title,
+        link: link || null,
+        price: price ? Number(price) : null,
+        notes: notes || null,
+        createdBy: authUser.uid,
+        createdByName: authUser.displayName,
+      });
+      router.replace(`/trip/${tripId}/proposals/${proposal.id}`);
+    } catch (e) {
+      Alert.alert(
+        "Could not create proposal",
+        e instanceof Error ? e.message : "Unknown error"
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <ScrollView
+      className="flex-1 bg-canvas px-5"
+      contentContainerClassName="pb-12 pt-2"
+      keyboardShouldPersistTaps="handled"
+    >
+      {authError ? (
+        <Text className="mb-4 font-sans text-sm text-terracotta">
+          Auth issue: {authError}. Reload the app and try again.
+        </Text>
+      ) : null}
+
+      <Text className="mb-4 font-sans text-base leading-6 text-muted">
+        Pitch something for the group — then everyone can vote and comment.
+        Confirming a winner moves it to Booked.
+      </Text>
+
+      <SelectField
+        label="Type"
+        value={type}
+        options={TYPE_OPTIONS}
+        onChange={setType}
+      />
+      <Field
+        label="Title"
+        value={title}
+        onChangeText={setTitle}
+        placeholder="Rooftop dinner"
+      />
+      <Field
+        label="Link (optional)"
+        value={link}
+        onChangeText={setLink}
+        autoCapitalize="none"
+        placeholder="https://"
+      />
+      <Field
+        label="Price (optional)"
+        value={price}
+        onChangeText={setPrice}
+        keyboardType="decimal-pad"
+        placeholder="120"
+      />
+      <Field
+        label="Notes (optional)"
+        value={notes}
+        onChangeText={setNotes}
+        placeholder="Why this works for the group"
+        multiline
+      />
+
+      <Button
+        label={saving ? "Posting…" : "Post proposal"}
+        onPress={onCreate}
+        disabled={saving || !user}
+      />
+    </ScrollView>
+  );
+}
