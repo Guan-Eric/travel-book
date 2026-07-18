@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { Link, Redirect, useFocusEffect } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { InsetScreen } from "@/components/InsetScreen";
 import { TripCard } from "@/components/TripCard";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/providers/AuthProvider";
@@ -49,7 +49,7 @@ export default function HomeScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas" edges={["bottom"]}>
+    <InsetScreen top>
       <ScrollView
         className="flex-1 px-5"
         contentContainerClassName="pb-10"
@@ -112,6 +112,6 @@ export default function HomeScreen() {
           trips.map((trip) => <TripCard key={trip.id} trip={trip} />)
         )}
       </ScrollView>
-    </SafeAreaView>
+    </InsetScreen>
   );
 }

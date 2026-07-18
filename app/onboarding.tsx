@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Text, View } from "react-native";
 import { Redirect, router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Field } from "@/components/Field";
+import { InsetScreen } from "@/components/InsetScreen";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/providers/AuthProvider";
 
@@ -65,7 +65,7 @@ export default function OnboardingScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
+    <InsetScreen top>
       <View className="flex-1 justify-between px-6 pb-8 pt-10">
         <View>
           <Text className="font-sans text-sm text-muted">{progress}</Text>
@@ -121,6 +121,6 @@ export default function OnboardingScreen() {
           ) : null}
         </View>
       </View>
-    </SafeAreaView>
+    </InsetScreen>
   );
 }

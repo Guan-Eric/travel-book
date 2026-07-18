@@ -15,6 +15,16 @@ export type ExpenseCategory =
 
 export type SplitType = "equal" | "percent" | "itemized";
 
+export type Attachment = {
+  id: string;
+  name: string;
+  url: string;
+  mimeType: string;
+  size: number;
+  createdAt: number;
+  createdBy: string;
+};
+
 export type TripMember = {
   uid: string;
   displayName: string;
@@ -72,8 +82,12 @@ export type Proposal = {
   type: ProposalType;
   title: string;
   link?: string | null;
+  address?: string | null;
   price?: number | null;
   photoUri?: string | null;
+  /** @deprecated Prefer attachments */
+  noteImageUris?: string[];
+  attachments?: Attachment[];
   notes?: string | null;
   createdBy: string;
   createdByName: string;
@@ -87,6 +101,7 @@ export type Booking = {
   id: string;
   tripId: string;
   proposalId?: string | null;
+  expenseId?: string | null;
   type: ProposalType;
   title: string;
   address?: string | null;
@@ -96,8 +111,13 @@ export type Booking = {
   checkOut?: string | null;
   departureAt?: string | null;
   arrivalAt?: string | null;
+  /** 24h "HH:mm" for start of booking activity */
+  startTime?: string | null;
+  /** 24h "HH:mm" for end / checkout / arrival */
+  endTime?: string | null;
   number?: string | null;
   cost?: number | null;
+  attachments?: Attachment[];
   comments: Comment[];
   createdAt: number;
 };
@@ -106,8 +126,17 @@ export type AgendaBlock = {
   id: string;
   title: string;
   note?: string | null;
+  /** 24h "HH:mm" used for sorting blocks within a day */
+  time?: string | null;
   timeHint?: string | null;
+  address?: string | null;
+  link?: string | null;
+  attachments?: Attachment[];
+  sourceBookingId?: string | null;
+  generated?: boolean;
   order: number;
+  createdAt?: number;
+  updatedAt?: number;
 };
 
 export type AgendaDay = {
@@ -144,4 +173,5 @@ export type Expense = {
   comments: Comment[];
   createdAt: number;
   createdBy: string;
+  sourceBookingId?: string | null;
 };

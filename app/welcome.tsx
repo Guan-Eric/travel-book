@@ -1,7 +1,7 @@
 import { Text, View } from "react-native";
 import { Link, Redirect } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/components/ui";
+import { InsetScreen } from "@/components/InsetScreen";
 import { useAuth } from "@/providers/AuthProvider";
 
 export default function WelcomeScreen() {
@@ -15,7 +15,7 @@ export default function WelcomeScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
+    <InsetScreen top>
       <View className="flex-1 justify-between px-6 pb-8 pt-16">
         <View>
           <Text className="font-display text-5xl leading-tight text-ink">
@@ -36,6 +36,6 @@ export default function WelcomeScreen() {
           </Link>
         </View>
       </View>
-    </SafeAreaView>
+    </InsetScreen>
   );
 }

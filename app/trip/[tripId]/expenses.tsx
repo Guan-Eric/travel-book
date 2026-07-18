@@ -1,15 +1,23 @@
 import { useCallback, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Alert, ScrollView, Text, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import {
+  buildSplitDetails,
+  ExpenseSplitFields,
+} from "@/components/ExpenseSplitFields";
+import { CommentList } from "@/components/CommentList";
 import { Field } from "@/components/Field";
 import { SelectField } from "@/components/SelectField";
 import { Button } from "@/components/ui";
+import { buildEqualSplit } from "@/lib/balances";
 import { useAuth } from "@/providers/AuthProvider";
+import { updateBooking } from "@/services/bookings";
 import {
   addExpenseComment,
   categoryTotals,
   createExpense,
   listExpenses,
+  updateExpense,
 } from "@/services/expenses";
 import { getTrip } from "@/services/trips";
 import type { Expense, ExpenseCategory, SplitType, Trip } from "@/types/models";
@@ -44,6 +52,15 @@ export default function ExpensesScreen() {
   const [splitType, setSplitType] = useState<SplitType>("equal");
   const [isEstimate, setIsEstimate] = useState(false);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editAmount, setEditAmount] = useState("");
+  const [editCategory, setEditCategory] =
+    useState<ExpenseCategory>("other");
+  const [editPayerId, setEditPayerId] = useState("");
+  const [editSplitType, setEditSplitType] =
+    useState<SplitType>("equal");
+  const [editShares, setEditShares] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     if (!tripId) return;
@@ -59,6 +76,74 @@ export default function ExpensesScreen() {
   );
 
   const totals = categoryTotals(expenses);
+
+  function beginEditing(expense: Expense) {
+    setEditingExpense(expense);
+    setEditTitle(expense.title);
+    setEditAmount(String(expense.amount));
+    setEditCategory(expense.category);
+    setEditPayerId(expense.payerId);
+    setEditSplitType(expense.splitType);
+    setEditShares(
+      Object.fromEntries(
+        expense.splitDetails.map((detail) => [
+          detail.uid,
+          String(
+            expense.splitType === "percent"
+              ? (detail.percent ?? 0)
+              : detail.amount
+          ),
+        ])
+      )
+    );
+  }
+
+  async function saveExpenseEdits() {
+    if (!editingExpense || !trip) return;
+    const nextAmount = Number(editAmount);
+    const payer = trip.members.find((member) => member.uid === editPayerId);
+    if (!payer || !Number.isFinite(nextAmount) || nextAmount <= 0) {
+      Alert.alert("Invalid expense", "Enter an amount and choose who paid.");
+      return;
+    }
+
+    try {
+      const splitDetails =
+        editSplitType === "equal"
+          ? buildEqualSplit(
+              trip.members.map((member) => member.uid),
+              nextAmount
+            )
+          : buildSplitDetails({
+              members: trip.members,
+              amount: nextAmount,
+              splitType: editSplitType,
+              shares: editShares,
+            });
+      await updateExpense(trip.id, editingExpense.id, {
+        title: editTitle,
+        amount: nextAmount,
+        category: editCategory,
+        payerId: payer.uid,
+        payerName: payer.displayName,
+        splitType: editSplitType,
+        splitDetails,
+      });
+      if (editingExpense.sourceBookingId) {
+        await updateBooking(trip.id, editingExpense.sourceBookingId, {
+          title: editTitle,
+          cost: nextAmount,
+        });
+      }
+      setEditingExpense(null);
+      await load();
+    } catch (error) {
+      Alert.alert(
+        "Could not update expense",
+        error instanceof Error ? error.message : "Unknown error"
+      );
+    }
+  }
 
   return (
     <ScrollView className="flex-1 bg-canvas px-5" contentContainerClassName="pb-12 pt-2">
@@ -158,6 +243,53 @@ export default function ExpensesScreen() {
         />
       </View>
 
+      {editingExpense && trip ? (
+        <View className="mb-6 rounded-panel border border-accent bg-card p-4">
+          <Text className="mb-4 font-display text-xl text-ink">
+            Edit expense
+          </Text>
+          {editingExpense.sourceBookingId ? (
+            <Text className="mb-4 font-sans text-sm text-muted">
+              Linked to a booking. Amount and title changes update both.
+            </Text>
+          ) : null}
+          <Field
+            label="Title"
+            value={editTitle}
+            onChangeText={setEditTitle}
+          />
+          <Field
+            label="Amount"
+            value={editAmount}
+            onChangeText={setEditAmount}
+            keyboardType="decimal-pad"
+          />
+          <SelectField
+            label="Category"
+            value={editCategory}
+            options={CATEGORY_OPTIONS}
+            onChange={setEditCategory}
+          />
+          <ExpenseSplitFields
+            members={trip.members}
+            payerId={editPayerId}
+            onPayerChange={setEditPayerId}
+            splitType={editSplitType}
+            onSplitTypeChange={setEditSplitType}
+            shares={editShares}
+            onSharesChange={setEditShares}
+          />
+          <View className="gap-2">
+            <Button label="Save expense" onPress={saveExpenseEdits} />
+            <Button
+              label="Cancel"
+              variant="ghost"
+              onPress={() => setEditingExpense(null)}
+            />
+          </View>
+        </View>
+      ) : null}
+
       {expenses.map((e) => (
         <View key={e.id} className="mb-4 rounded-panel border border-line bg-card p-4">
           <Text className="font-sans text-xs uppercase tracking-wide text-muted">
@@ -171,14 +303,21 @@ export default function ExpensesScreen() {
           <Text className="mt-1 font-sans text-sm text-muted">
             Split {e.splitType} across {e.splitDetails.length} people
           </Text>
+          {e.sourceBookingId ? (
+            <Text className="mt-1 font-sans text-xs uppercase tracking-wide text-accent">
+              Linked booking
+            </Text>
+          ) : null}
+          <View className="mt-3">
+            <Button
+              label="Edit expense & split"
+              variant="secondary"
+              onPress={() => beginEditing(e)}
+            />
+          </View>
 
           <View className="mt-4 border-t border-line pt-3">
-            {e.comments.map((c) => (
-              <Text key={c.id} className="mb-2 font-sans text-sm text-ink">
-                <Text className="font-sans-medium">{c.authorName}: </Text>
-                {c.body}
-              </Text>
-            ))}
+            <CommentList comments={e.comments} emptyLabel="No comments yet." />
             <Field
               label="Comment"
               value={commentDrafts[e.id] ?? ""}

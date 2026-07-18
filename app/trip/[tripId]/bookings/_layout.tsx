@@ -20,6 +20,8 @@ export default function BookingsStackLayout() {
         }}
       />
       <Stack.Screen name="new" options={{ title: "Add booking" }} />
+      <Stack.Screen name="edit" options={{ title: "Edit booking" }} />
+      <Stack.Screen name="[bookingId]" options={{ title: "Booking details" }} />
     </Stack>
   );
 }

@@ -9,7 +9,13 @@ import {
 import { getDb, isFirebaseConfigured } from "@/lib/firebase";
 import { createId } from "@/lib/ids";
 import { readLocalDb, updateLocalDb } from "@/services/localStore";
-import type { Comment, Proposal, ProposalType, VoteValue } from "@/types/models";
+import type {
+  Attachment,
+  Comment,
+  Proposal,
+  ProposalType,
+  VoteValue,
+} from "@/types/models";
 
 function proposalsCol(tripId: string) {
   return collection(getDb(), "trips", tripId, "proposals");
@@ -56,8 +62,11 @@ export async function createProposal(input: {
   type: ProposalType;
   title: string;
   link?: string | null;
+  address?: string | null;
   price?: number | null;
   photoUri?: string | null;
+  noteImageUris?: string[];
+  attachments?: Attachment[];
   notes?: string | null;
   createdBy: string;
   createdByName: string;
@@ -80,9 +89,12 @@ export async function createProposal(input: {
     type: input.type,
     title: input.title.trim(),
     link: input.link?.trim() || null,
+    address: input.address?.trim() || null,
     price:
       input.price != null && !Number.isNaN(input.price) ? input.price : null,
     photoUri: input.photoUri ?? null,
+    noteImageUris: input.noteImageUris ?? [],
+    attachments: input.attachments ?? [],
     notes: input.notes?.trim() || null,
     createdBy: input.createdBy,
     createdByName: input.createdByName,
@@ -106,8 +118,11 @@ export async function createProposal(input: {
     type: proposal.type,
     title: proposal.title,
     link: proposal.link,
+    address: proposal.address,
     price: proposal.price,
     photoUri: proposal.photoUri,
+    noteImageUris: proposal.noteImageUris,
+    attachments: proposal.attachments,
     notes: proposal.notes,
     createdBy: proposal.createdBy,
     createdByName: proposal.createdByName,
@@ -165,6 +180,59 @@ export async function castVote(input: {
   return next;
 }
 
+export async function updateProposal(
+  tripId: string,
+  proposalId: string,
+  changes: Partial<
+    Pick<
+      Proposal,
+      | "type"
+      | "title"
+      | "link"
+      | "address"
+      | "price"
+      | "notes"
+      | "noteImageUris"
+      | "attachments"
+    >
+  >
+): Promise<Proposal> {
+  const current = await getProposal(tripId, proposalId);
+  if (!current) throw new Error("Proposal not found");
+  const sanitized = {
+    ...changes,
+    title: changes.title?.trim() || current.title,
+    link:
+      changes.link === undefined ? current.link : changes.link?.trim() || null,
+    address:
+      changes.address === undefined
+        ? current.address
+        : changes.address?.trim() || null,
+    notes:
+      changes.notes === undefined
+        ? current.notes
+        : changes.notes?.trim() || null,
+    price:
+      changes.price === undefined || Number.isNaN(changes.price)
+        ? current.price
+        : changes.price,
+  };
+  const next: Proposal = { ...current, ...sanitized };
+
+  if (!isFirebaseConfigured) {
+    await updateLocalDb((db) => ({
+      ...db,
+      proposals: db.proposals.map((proposal) =>
+        proposal.id === proposalId ? next : proposal
+      ),
+    }));
+    return next;
+  }
+
+  await updateDoc(proposalRef(tripId, proposalId), sanitized);
+  return next;
+}
+
 export async function addProposalComment(input: {
   tripId: string;
   proposalId: string;
@@ -217,4 +285,22 @@ export async function markProposalConfirmed(
   await updateDoc(proposalRef(tripId, proposalId), {
     status: "confirmed",
   });
+}
+
+export async function reopenProposal(
+  tripId: string,
+  proposalId: string
+): Promise<void> {
+  if (!isFirebaseConfigured) {
+    await updateLocalDb((db) => ({
+      ...db,
+      proposals: db.proposals.map((proposal) =>
+        proposal.id === proposalId
+          ? { ...proposal, status: "open" }
+          : proposal
+      ),
+    }));
+    return;
+  }
+  await updateDoc(proposalRef(tripId, proposalId), { status: "open" });
 }

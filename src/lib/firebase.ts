@@ -11,6 +11,8 @@ const { getReactNativePersistence } = require("firebase/auth") as {
   getReactNativePersistence?: (storage: typeof AsyncStorage) => unknown;
 };
 import { getFirestore, type Firestore } from "firebase/firestore";
+import { getFunctions, type Functions } from "firebase/functions";
+import { getStorage, type FirebaseStorage } from "firebase/storage";
 
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
@@ -31,6 +33,8 @@ export const isFirebaseConfigured = Boolean(
 let app: FirebaseApp | undefined;
 let auth: Auth | undefined;
 let db: Firestore | undefined;
+let storage: FirebaseStorage | undefined;
+let functions: Functions | undefined;
 
 export function getFirebaseApp(): FirebaseApp {
   if (!isFirebaseConfigured) {
@@ -66,4 +70,18 @@ export function getDb(): Firestore {
     db = getFirestore(getFirebaseApp());
   }
   return db;
+}
+
+export function getFirebaseStorage(): FirebaseStorage {
+  if (!storage) {
+    storage = getStorage(getFirebaseApp());
+  }
+  return storage;
+}
+
+export function getFirebaseFunctions(): Functions {
+  if (!functions) {
+    functions = getFunctions(getFirebaseApp());
+  }
+  return functions;
 }

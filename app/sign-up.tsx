@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { Link, router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Field } from "@/components/Field";
+import { InsetScreen } from "@/components/InsetScreen";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/providers/AuthProvider";
 
@@ -41,7 +41,7 @@ export default function SignUpScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas" edges={["bottom"]}>
+    <InsetScreen>
       <ScrollView
         className="flex-1 px-6"
         contentContainerClassName="pb-12 pt-4"
@@ -92,6 +92,6 @@ export default function SignUpScreen() {
           </Link>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </InsetScreen>
   );
 }

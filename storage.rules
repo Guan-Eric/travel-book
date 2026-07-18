@@ -1,0 +1,34 @@
+rules_version = '2';
+// Membership is checked against Firestore trips/{tripId}.memberIds
+// (cross-service rules; requires the Storage->Firestore IAM grant).
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isTripMember(tripId) {
+      return request.auth != null
+        && request.auth.uid in
+          firestore.get(/databases/(default)/documents/trips/$(tripId)).data.memberIds;
+    }
+
+    function isAllowedAttachment() {
+      return request.resource.size < 10 * 1024 * 1024
+        && (
+          request.resource.contentType.matches('image/.*')
+          || request.resource.contentType == 'application/pdf'
+        );
+    }
+
+    match /trips/{tripId}/note-images/{imageId} {
+      allow read: if isTripMember(tripId);
+      allow create: if isTripMember(tripId)
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow update, delete: if isTripMember(tripId);
+    }
+
+    match /trips/{tripId}/attachments/{fileId} {
+      allow read: if isTripMember(tripId);
+      allow create: if isTripMember(tripId) && isAllowedAttachment();
+      allow update, delete: if isTripMember(tripId);
+    }
+  }
+}

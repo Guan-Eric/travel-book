@@ -2,6 +2,7 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { simplifyDebts } from "./balances";
+export { resolveAddressFromLink } from "./places";
 
 initializeApp();
 const db = getFirestore();

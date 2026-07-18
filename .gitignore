@@ -30,9 +30,12 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
+# local env files (never commit secrets; *.example templates are OK)
 .env
 .env*.local
+functions/.env
+functions/.env.*
+!functions/.env.example
 
 # Firebase
 firebase-debug.log

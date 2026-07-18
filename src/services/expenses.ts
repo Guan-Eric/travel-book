@@ -1,6 +1,8 @@
 import {
   collection,
+  deleteDoc,
   doc,
+  getDoc,
   getDocs,
   setDoc,
   updateDoc,
@@ -44,6 +46,7 @@ export async function createExpense(input: {
   isEstimate?: boolean;
   createdBy: string;
   currency?: string;
+  sourceBookingId?: string | null;
 }): Promise<Expense> {
   let splitDetails = input.splitDetails;
   if (!splitDetails || input.splitType === "equal") {
@@ -65,6 +68,7 @@ export async function createExpense(input: {
     comments: [],
     createdAt: Date.now(),
     createdBy: input.createdBy,
+    sourceBookingId: input.sourceBookingId ?? null,
   };
 
   if (!isFirebaseConfigured) {
@@ -82,6 +86,75 @@ export async function createExpense(input: {
   );
   // Balances recomputed by Cloud Function on write.
   return expense;
+}
+
+export async function getExpense(
+  tripId: string,
+  expenseId: string
+): Promise<Expense | null> {
+  if (!isFirebaseConfigured) {
+    const db = await readLocalDb();
+    return (
+      db.expenses.find(
+        (expense) => expense.tripId === tripId && expense.id === expenseId
+      ) ?? null
+    );
+  }
+  const snap = await getDoc(
+    doc(getDb(), "trips", tripId, "expenses", expenseId)
+  );
+  if (!snap.exists()) return null;
+  return { id: snap.id, ...(snap.data() as Omit<Expense, "id">) };
+}
+
+export async function updateExpense(
+  tripId: string,
+  expenseId: string,
+  changes: Partial<
+    Pick<
+      Expense,
+      | "title"
+      | "amount"
+      | "category"
+      | "payerId"
+      | "payerName"
+      | "splitType"
+      | "splitDetails"
+    >
+  >
+): Promise<Expense> {
+  const current = await getExpense(tripId, expenseId);
+  if (!current) throw new Error("Expense not found");
+  const next = { ...current, ...changes };
+
+  if (!isFirebaseConfigured) {
+    await updateLocalDb((db) => ({
+      ...db,
+      expenses: db.expenses.map((expense) =>
+        expense.id === expenseId ? next : expense
+      ),
+    }));
+    await refreshTripBalances(tripId);
+    return next;
+  }
+
+  await updateDoc(doc(getDb(), "trips", tripId, "expenses", expenseId), changes);
+  return next;
+}
+
+export async function deleteExpense(
+  tripId: string,
+  expenseId: string
+): Promise<void> {
+  if (!isFirebaseConfigured) {
+    await updateLocalDb((db) => ({
+      ...db,
+      expenses: db.expenses.filter((expense) => expense.id !== expenseId),
+    }));
+    await refreshTripBalances(tripId);
+    return;
+  }
+  await deleteDoc(doc(getDb(), "trips", tripId, "expenses", expenseId));
 }
 
 export async function addExpenseComment(input: {

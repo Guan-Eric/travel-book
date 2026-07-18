@@ -63,6 +63,7 @@ export default function TripTabsLayout() {
           name="agenda"
           options={{
             title: "Agenda",
+            headerShown: false,
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="calendar-outline" color={color} size={size} />
             ),

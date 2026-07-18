@@ -1,12 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, ScrollView, Text } from "react-native";
 import { router } from "expo-router";
+import { AddressField } from "@/components/AddressField";
+import { AttachmentsField } from "@/components/AttachmentsField";
 import { Field } from "@/components/Field";
 import { SelectField } from "@/components/SelectField";
 import { Button } from "@/components/ui";
 import { useTripId } from "@/hooks/useTripId";
+import { extractAddressFromMapsLink } from "@/lib/links";
 import { useAuth } from "@/providers/AuthProvider";
+import {
+  uploadAttachments,
+  type PendingAttachment,
+} from "@/services/attachments";
 import { createProposal } from "@/services/proposals";
+import { getTrip } from "@/services/trips";
 import type { ProposalType } from "@/types/models";
 
 const TYPE_OPTIONS: { value: ProposalType; label: string }[] = [
@@ -22,9 +30,22 @@ export default function NewProposalScreen() {
   const [title, setTitle] = useState("");
   const [type, setType] = useState<ProposalType>("activity");
   const [link, setLink] = useState("");
+  const [address, setAddress] = useState("");
   const [price, setPrice] = useState("");
   const [notes, setNotes] = useState("");
+  const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
+  const [cityHint, setCityHint] = useState("");
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    getTrip(tripId)
+      .then((trip) => {
+        setCityHint(
+          trip?.legs.map((leg) => leg.city).filter(Boolean).join(", ") ?? ""
+        );
+      })
+      .catch(() => undefined);
+  }, [tripId]);
 
   async function onCreate() {
     if (!title.trim()) {
@@ -34,13 +55,20 @@ export default function NewProposalScreen() {
     setSaving(true);
     try {
       const authUser = await ensureSignedIn();
+      const uploaded = await uploadAttachments({
+        tripId,
+        uid: authUser.uid,
+        items: attachments,
+      });
       const proposal = await createProposal({
         tripId,
         type,
         title,
         link: link || null,
+        address: address || null,
         price: price ? Number(price) : null,
         notes: notes || null,
+        attachments: uploaded,
         createdBy: authUser.uid,
         createdByName: authUser.displayName,
       });
@@ -87,9 +115,21 @@ export default function NewProposalScreen() {
       <Field
         label="Link (optional)"
         value={link}
-        onChangeText={setLink}
+        onChangeText={(text) => {
+          setLink(text);
+          const extracted = extractAddressFromMapsLink(text);
+          if (!address && extracted) setAddress(extracted);
+        }}
         autoCapitalize="none"
         placeholder="https://"
+      />
+      <AddressField
+        value={address}
+        onChange={setAddress}
+        tripId={tripId}
+        link={link}
+        queryHint={title}
+        cityHint={cityHint}
       />
       <Field
         label="Price (optional)"
@@ -105,6 +145,7 @@ export default function NewProposalScreen() {
         placeholder="Why this works for the group"
         multiline
       />
+      <AttachmentsField attachments={attachments} onChange={setAttachments} />
 
       <Button
         label={saving ? "Posting…" : "Post proposal"}

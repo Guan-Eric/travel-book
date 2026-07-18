@@ -11,6 +11,7 @@ import {
 import { simplifyDebts } from "@/lib/balances";
 import { getDb, isFirebaseConfigured } from "@/lib/firebase";
 import { createId, generateInviteCode } from "@/lib/ids";
+import { syncAgendaFromTrip } from "@/services/agenda";
 import { readLocalDb, updateLocalDb } from "@/services/localStore";
 import type {
   MemberRole,
@@ -79,6 +80,7 @@ export async function createTrip(input: {
 
   if (!isFirebaseConfigured) {
     await updateLocalDb((db) => ({ ...db, trips: [trip, ...db.trips] }));
+    await syncAgendaFromTrip(trip, []);
     return trip;
   }
 
@@ -92,6 +94,7 @@ export async function createTrip(input: {
     ...trip,
     memberIds: trip.members.map((m) => m.uid),
   });
+  await syncAgendaFromTrip(trip, []);
   return trip;
 }
 

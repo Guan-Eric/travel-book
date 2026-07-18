@@ -38,9 +38,10 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Travel Book to use photos for trip covers and proposals."
+          "photosPermission": "Allow Travel Book to use photos for trip covers, proposals, and tickets."
         }
       ],
+      "expo-document-picker",
       "@react-native-community/datetimepicker"
     ],
     "experiments": {
