@@ -54,7 +54,7 @@ export function ExpenseSplitFields({
           <Text className="mb-3 font-sans text-sm leading-5 text-muted">
             {splitType === "percent"
               ? "Enter each traveler’s percentage. The total must equal 100%."
-              : "Enter the amount assigned to each traveler. The total must match the booking cost."}
+              : "Enter the amount assigned to each traveler. The total must match the expense amount."}
           </Text>
           {members.map((member) => (
             <Field
@@ -84,7 +84,7 @@ export function buildSplitDetails(input: {
 }): SplitDetail[] | undefined {
   if (input.splitType === "equal") return undefined;
   if (!Number.isFinite(input.amount) || input.amount <= 0) {
-    throw new Error("Enter a valid booking cost before splitting it.");
+    throw new Error("Enter a valid amount before splitting it.");
   }
 
   const values = input.members.map((member) => ({

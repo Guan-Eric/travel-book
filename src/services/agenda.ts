@@ -56,12 +56,13 @@ function bookingBlocksForDate(
   for (const booking of bookings) {
     const startDate = booking.departureAt ?? booking.checkIn;
     const endDate = booking.arrivalAt ?? booking.checkOut;
+    const transport = booking.type === "flight";
 
     if (startDate === date) {
       const prefix =
         booking.type === "hotel"
           ? "Check in"
-          : booking.type === "flight"
+          : transport
             ? "Depart"
             : booking.type === "food"
               ? "Reservation"
@@ -77,6 +78,9 @@ function bookingBlocksForDate(
         attachments: booking.attachments ?? [],
         sourceBookingId: booking.id,
         generated: true,
+        legId: booking.legId ?? null,
+        fromLegId: booking.fromLegId ?? null,
+        toLegId: booking.toLegId ?? null,
         order: blocks.length,
       });
     }
@@ -93,6 +97,9 @@ function bookingBlocksForDate(
         attachments: booking.attachments ?? [],
         sourceBookingId: booking.id,
         generated: true,
+        legId: booking.legId ?? null,
+        fromLegId: booking.fromLegId ?? null,
+        toLegId: booking.toLegId ?? null,
         order: blocks.length,
       });
     }

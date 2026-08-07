@@ -1,6 +1,7 @@
 import { Redirect } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
 import { useAuth } from "@/providers/AuthProvider";
+import { BRAND } from "@/theme/palette";
 
 /**
  * Entry router: welcome → onboarding → home trips.
@@ -11,7 +12,7 @@ export default function Index() {
   if (loading) {
     return (
       <View className="flex-1 items-center justify-center bg-canvas">
-        <ActivityIndicator color="#2F5D50" />
+        <ActivityIndicator color={BRAND.accent} />
       </View>
     );
   }

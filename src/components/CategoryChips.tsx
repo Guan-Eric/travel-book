@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, Text } from "react-native";
+import { ScrollView, Text } from "react-native";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
 import {
   CATEGORY_FILTERS,
   type CategoryFilter,
@@ -20,9 +21,10 @@ export function CategoryChips({ value, onChange }: Props) {
       {CATEGORY_FILTERS.map((option) => {
         const active = option.value === value;
         return (
-          <Pressable
+          <AnimatedPressable
             key={option.value}
             onPress={() => onChange(option.value)}
+            scaleTo={0.94}
             className={`rounded-full px-3.5 py-2 ${
               active ? "bg-accent" : "bg-accent-soft"
             }`}
@@ -34,7 +36,7 @@ export function CategoryChips({ value, onChange }: Props) {
             >
               {option.label}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         );
       })}
     </ScrollView>

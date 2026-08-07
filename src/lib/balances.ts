@@ -4,13 +4,16 @@ import type { Expense, SimplifiedDebt } from "@/types/models";
  * Simplify pairwise debts (Splitwise-style).
  * Used by Cloud Functions only for persisted balances — clients may call
  * this for optimistic UI previews, but Firestore `balances` must come from CF.
+ *
+ * Skips estimate expenses. Settlements are included like normal ledger entries.
  */
 export function simplifyDebts(expenses: Expense[]): SimplifiedDebt[] {
   const net = new Map<string, number>();
 
   for (const expense of expenses) {
+    if (expense.isEstimate) continue;
     net.set(expense.payerId, (net.get(expense.payerId) ?? 0) + expense.amount);
-    for (const split of expense.splitDetails) {
+    for (const split of expense.splitDetails ?? []) {
       net.set(split.uid, (net.get(split.uid) ?? 0) - split.amount);
     }
   }
@@ -63,4 +66,17 @@ export function buildEqualSplit(
     if (remainder > 0) remainder -= 1;
     return { uid, amount: (base + extra) / 100 };
   });
+}
+
+/** Net amount the user owes (positive) or is owed (negative) from simplified debts. */
+export function personalBalance(
+  debts: SimplifiedDebt[],
+  uid: string
+): number {
+  let net = 0;
+  for (const debt of debts) {
+    if (debt.fromUid === uid) net += debt.amount;
+    if (debt.toUid === uid) net -= debt.amount;
+  }
+  return Math.round(net * 100) / 100;
 }

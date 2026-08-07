@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import { ColorPicker } from "@/components/ColorPicker";
 import { DateField } from "@/components/DateField";
 import { Field } from "@/components/Field";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/providers/AuthProvider";
 import { createTrip } from "@/services/trips";
 import { createId } from "@/lib/ids";
+import { BRAND } from "@/theme/palette";
 
 export default function CreateTripScreen() {
   const { user, ensureSignedIn } = useAuth();
@@ -17,6 +19,7 @@ export default function CreateTripScreen() {
   const [endDate, setEndDate] = useState<string | null>(null);
   const [datesTbd, setDatesTbd] = useState(false);
   const [coverPhotoUri, setCoverPhotoUri] = useState<string | null>(null);
+  const [accentColor, setAccentColor] = useState<string>(BRAND.accent);
   const [saving, setSaving] = useState(false);
 
   async function pickCover() {
@@ -64,6 +67,7 @@ export default function CreateTripScreen() {
         endDate: datesTbd ? null : endDate,
         datesTbd,
         coverPhotoUri,
+        accentColor,
         legs,
       });
       router.replace(`/trip/${trip.id}`);
@@ -134,6 +138,8 @@ export default function CreateTripScreen() {
           />
         </View>
       </View>
+
+      <ColorPicker value={accentColor} onChange={setAccentColor} />
 
       <Button
         label={saving ? "Creating…" : "Create trip"}

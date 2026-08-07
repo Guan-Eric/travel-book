@@ -13,6 +13,7 @@ import { TripCard } from "@/components/TripCard";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/providers/AuthProvider";
 import { listTripsForUser } from "@/services/trips";
+import { BRAND } from "@/theme/palette";
 import type { Trip } from "@/types/models";
 
 export default function HomeScreen() {
@@ -35,7 +36,7 @@ export default function HomeScreen() {
   if (loading) {
     return (
       <View className="flex-1 items-center justify-center bg-canvas">
-        <ActivityIndicator color="#2F5D50" />
+        <ActivityIndicator color={BRAND.accent} />
       </View>
     );
   }

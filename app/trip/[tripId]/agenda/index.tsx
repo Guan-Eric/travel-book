@@ -1,10 +1,13 @@
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { Field } from "@/components/Field";
 import { TimeField, formatTimeDisplay } from "@/components/TimeField";
 import { Button } from "@/components/ui";
 import { useTripId } from "@/hooks/useTripId";
+import { routeLabel } from "@/lib/legs";
+import { useAccentColor } from "@/providers/TripThemeProvider";
 import {
   addAgendaBlock,
   createAgendaDay,
@@ -17,12 +20,13 @@ import type { AgendaDay, Trip } from "@/types/models";
 
 export default function AgendaScreen() {
   const tripId = useTripId();
+  const accent = useAccentColor();
   const [trip, setTrip] = useState<Trip | null>(null);
   const [days, setDays] = useState<AgendaDay[]>([]);
   const [dayLabel, setDayLabel] = useState("");
   const [blockTitle, setBlockTitle] = useState("");
   const [blockTime, setBlockTime] = useState<string | null>(null);
-  const [editingDayId, setEditingDayId] = useState<string | null>(null);
+  const [addingDayId, setAddingDayId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [nextTrip, bookings] = await Promise.all([
@@ -45,8 +49,8 @@ export default function AgendaScreen() {
     <ScrollView className="flex-1 bg-canvas px-5" contentContainerClassName="pb-12 pt-2">
       <Text className="mb-4 font-sans text-base leading-6 text-muted">
         Trip days are created from your dates. Confirmed bookings appear
-        automatically; add loose plans around them. Timed plans sort
-        ascending; items without a time stay at the end.
+        automatically; tap a plan to edit it. Timed plans sort ascending;
+        items without a time stay at the end.
       </Text>
 
       {trip?.datesTbd ? (
@@ -66,7 +70,7 @@ export default function AgendaScreen() {
               if (!dayLabel.trim()) return;
               const day = await createAgendaDay({ tripId, dayLabel });
               setDayLabel("");
-              setEditingDayId(day.id);
+              setAddingDayId(day.id);
               await load();
             }}
           />
@@ -99,57 +103,68 @@ export default function AgendaScreen() {
               </Text>
             ) : null}
 
-            {sortBlocksByTime(agendaDay.blocks).map((block) => (
-              <Pressable
-                key={block.id}
-                onPress={() => {
-                  if (block.sourceBookingId) {
+            {sortBlocksByTime(agendaDay.blocks).map((block) => {
+              const route = trip ? routeLabel(trip.legs, block) : null;
+              const transportLink =
+                Boolean(block.fromLegId || block.toLegId) &&
+                (block.title.startsWith("Depart:") ||
+                  block.title.startsWith("Arrive:"));
+              return (
+                <Pressable
+                  key={block.id}
+                  onPress={() => {
+                    if (block.sourceBookingId) {
+                      router.push({
+                        pathname: "/trip/[tripId]/agenda/[bookingId]",
+                        params: { tripId, bookingId: block.sourceBookingId },
+                      });
+                      return;
+                    }
                     router.push({
-                      pathname: "/trip/[tripId]/agenda/[bookingId]",
-                      params: { tripId, bookingId: block.sourceBookingId },
+                      pathname: "/trip/[tripId]/agenda/activity/[blockId]",
+                      params: { tripId, blockId: block.id },
                     });
-                    return;
-                  }
-                  router.push({
-                    pathname: "/trip/[tripId]/agenda/activity/[blockId]",
-                    params: { tripId, blockId: block.id },
-                  });
-                }}
-                className="mb-3 flex-row items-start border-b border-line pb-3"
-              >
-                <View className="w-20 pt-0.5">
-                  <Text
-                    className={`font-sans-medium text-sm ${
-                      block.time ? "text-accent" : "text-muted"
-                    }`}
-                  >
-                    {formatTimeDisplay(block.time) ?? "—"}
-                  </Text>
-                </View>
-                <View className="flex-1">
-                  <Text className="font-sans-medium text-base text-ink">
-                    {block.title}
-                  </Text>
-                  <Text className="mt-1 font-sans text-xs uppercase tracking-wide text-accent">
-                    {block.generated
-                      ? "Booking · view details"
-                      : "Plan · view / edit"}
-                  </Text>
-                  {block.address ? (
-                    <Text className="mt-1 font-sans text-sm text-muted">
-                      {block.address}
+                  }}
+                  className={`mb-3 flex-row items-start border-b pb-3 ${
+                    transportLink
+                      ? "border-accent/30 bg-accent-soft/40 -mx-2 rounded-lg px-2 pt-2"
+                      : "border-line"
+                  }`}
+                >
+                  <View className="w-20 pt-0.5">
+                    <Text
+                      className={`font-sans-medium text-sm ${
+                        block.time ? "text-accent" : "text-muted"
+                      }`}
+                    >
+                      {formatTimeDisplay(block.time) ?? "—"}
                     </Text>
-                  ) : null}
-                  {block.note ? (
-                    <Text className="mt-1 font-sans text-sm text-muted">
-                      {block.note}
+                  </View>
+                  <View className="flex-1">
+                    <Text className="font-sans-medium text-base text-ink">
+                      {block.title}
                     </Text>
-                  ) : null}
-                </View>
-              </Pressable>
-            ))}
+                    {route ? (
+                      <Text className="mt-1 font-sans text-xs uppercase tracking-wide text-accent">
+                        {transportLink ? `Transport · ${route}` : route}
+                      </Text>
+                    ) : null}
+                    {block.address ? (
+                      <Text className="mt-1 font-sans text-sm text-muted">
+                        {block.address}
+                      </Text>
+                    ) : null}
+                    {block.note ? (
+                      <Text className="mt-1 font-sans text-sm text-muted">
+                        {block.note}
+                      </Text>
+                    ) : null}
+                  </View>
+                </Pressable>
+              );
+            })}
 
-            {editingDayId === agendaDay.id ? (
+            {addingDayId === agendaDay.id ? (
               <View className="mt-2 border-t border-line pt-4">
                 <Field
                   label="Plan"
@@ -173,7 +188,7 @@ export default function AgendaScreen() {
                       const block = created.blocks[created.blocks.length - 1];
                       setBlockTitle("");
                       setBlockTime(null);
-                      setEditingDayId(null);
+                      setAddingDayId(null);
                       await load();
                       if (block) {
                         router.push({
@@ -186,20 +201,28 @@ export default function AgendaScreen() {
                   <Button
                     label="Cancel"
                     variant="ghost"
-                    onPress={() => setEditingDayId(null)}
+                    onPress={() => {
+                      setBlockTitle("");
+                      setBlockTime(null);
+                      setAddingDayId(null);
+                    }}
                   />
                 </View>
               </View>
             ) : (
-              <Button
-                label="Add a plan"
-                variant="ghost"
+              <Pressable
                 onPress={() => {
                   setBlockTitle("");
                   setBlockTime(null);
-                  setEditingDayId(agendaDay.id);
+                  setAddingDayId(agendaDay.id);
                 }}
-              />
+                accessibilityRole="button"
+                accessibilityLabel="Add a plan"
+                hitSlop={8}
+                className="mt-1 self-start py-2 pr-2"
+              >
+                <Ionicons name="add-circle-outline" size={28} color={accent} />
+              </Pressable>
             )}
           </View>
         ))

@@ -2,7 +2,6 @@ import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Pressable,
   ScrollView,
   Text,
   View,
@@ -17,10 +16,11 @@ import { AddressLink } from "@/components/AddressLink";
 import { AttachmentsGallery } from "@/components/AttachmentsGallery";
 import { CommentList } from "@/components/CommentList";
 import { Field } from "@/components/Field";
+import { LinkPreviewCard } from "@/components/LinkPreviewCard";
 import { Button } from "@/components/ui";
 import { formatTimeDisplay } from "@/components/TimeField";
 import { paramToString, useTripId } from "@/hooks/useTripId";
-import { openExternalUrl } from "@/lib/links";
+import { routeLabel, typeLabel } from "@/lib/legs";
 import { useAuth } from "@/providers/AuthProvider";
 import { attachmentsFromEntity } from "@/services/attachments";
 import {
@@ -28,7 +28,9 @@ import {
   getBooking,
   removeBooking,
 } from "@/services/bookings";
-import type { Booking } from "@/types/models";
+import { getTrip } from "@/services/trips";
+import type { Booking, Trip } from "@/types/models";
+import { useAccentColor } from "@/providers/TripThemeProvider";
 
 function DetailRow({
   label,
@@ -49,6 +51,7 @@ function DetailRow({
 }
 
 export default function BookingDetailsScreen() {
+  const accent = useAccentColor();
   const tripId = useTripId();
   const params = useLocalSearchParams<{
     bookingId?: string | string[];
@@ -56,13 +59,19 @@ export default function BookingDetailsScreen() {
   const bookingId = paramToString(params.bookingId);
   const { user } = useAuth();
   const [booking, setBooking] = useState<Booking | null>(null);
+  const [trip, setTrip] = useState<Trip | null>(null);
   const [loading, setLoading] = useState(true);
   const [comment, setComment] = useState("");
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     if (!bookingId) return;
-    setBooking(await getBooking(tripId, bookingId));
+    const [nextBooking, nextTrip] = await Promise.all([
+      getBooking(tripId, bookingId),
+      getTrip(tripId),
+    ]);
+    setBooking(nextBooking);
+    setTrip(nextTrip);
   }, [bookingId, tripId]);
 
   useFocusEffect(
@@ -77,7 +86,7 @@ export default function BookingDetailsScreen() {
   if (loading) {
     return (
       <View className="flex-1 items-center justify-center bg-canvas">
-        <ActivityIndicator color="#2F5D50" />
+        <ActivityIndicator color={accent} />
       </View>
     );
   }
@@ -91,6 +100,7 @@ export default function BookingDetailsScreen() {
   }
 
   const attachments = attachmentsFromEntity(booking);
+  const route = trip ? routeLabel(trip.legs, booking) : null;
 
   return (
     <>
@@ -101,12 +111,17 @@ export default function BookingDetailsScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <Text className="font-sans text-xs uppercase tracking-wide text-muted">
-          {booking.type}
+          {typeLabel(booking.type)}
           {booking.proposalId ? " · picked by the group" : ""}
         </Text>
-        <Text className="mb-6 mt-2 font-display text-3xl text-ink">
+        <Text className="mb-2 mt-2 font-display text-3xl text-ink">
           {booking.title}
         </Text>
+        {route ? (
+          <Text className="mb-6 font-sans text-base text-accent">{route}</Text>
+        ) : (
+          <View className="mb-4" />
+        )}
 
         <View className="rounded-panel border border-line bg-card p-5">
           <View className="mb-4">
@@ -122,10 +137,6 @@ export default function BookingDetailsScreen() {
               <Text className="mt-1 font-sans text-base text-muted">—</Text>
             )}
           </View>
-          <DetailRow
-            label="Confirmation number"
-            value={booking.confirmationNumber}
-          />
           <DetailRow
             label={booking.type === "hotel" ? "Check in" : "Departure / date"}
             value={[
@@ -144,17 +155,18 @@ export default function BookingDetailsScreen() {
               .filter(Boolean)
               .join(" · ")}
           />
-          <DetailRow label="Flight / train #" value={booking.number} />
+          <DetailRow label="Transport #" value={booking.number} />
           <DetailRow
             label="Cost"
             value={booking.cost != null ? `$${booking.cost.toFixed(2)}` : null}
           />
           {booking.link ? (
-            <Pressable onPress={() => openExternalUrl(booking.link!)}>
-              <Text className="font-sans-medium text-base text-accent">
-                Open booking link
+            <View className="mt-2">
+              <Text className="mb-2 font-sans-medium text-xs uppercase tracking-wide text-muted">
+                Booking link
               </Text>
-            </Pressable>
+              <LinkPreviewCard tripId={tripId} link={booking.link} />
+            </View>
           ) : null}
         </View>
 

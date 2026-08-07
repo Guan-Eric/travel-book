@@ -8,17 +8,21 @@ import {
   View,
 } from "react-native";
 import { Stack, useFocusEffect, useLocalSearchParams, router } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { AddressField } from "@/components/AddressField";
 import { AddressLink } from "@/components/AddressLink";
 import { AttachmentsField } from "@/components/AttachmentsField";
 import { AttachmentsGallery } from "@/components/AttachmentsGallery";
 import { CommentList } from "@/components/CommentList";
 import { Field } from "@/components/Field";
+import { LinkPreviewCard } from "@/components/LinkPreviewCard";
 import { SelectField } from "@/components/SelectField";
 import { Button } from "@/components/ui";
 import { useTripId, paramToString } from "@/hooks/useTripId";
-import { extractAddressFromMapsLink, openExternalUrl } from "@/lib/links";
+import { supportScore } from "@/lib/filters";
+import { extractAddressFromMapsLink } from "@/lib/links";
 import { useAuth } from "@/providers/AuthProvider";
+import { useAccentColor } from "@/providers/TripThemeProvider";
 import {
   attachmentsFromEntity,
   pendingFromAttachments,
@@ -32,22 +36,24 @@ import {
   updateProposal,
 } from "@/services/proposals";
 import { getTrip } from "@/services/trips";
-import type { Proposal, ProposalType, VoteValue } from "@/types/models";
+import type { Proposal, ProposalType } from "@/types/models";
 
 const TYPE_OPTIONS: { value: ProposalType; label: string }[] = [
   { value: "hotel", label: "Hotel / lodging" },
-  { value: "flight", label: "Flight / transit" },
+  { value: "flight", label: "Transport" },
   { value: "activity", label: "Activity" },
   { value: "food", label: "Restaurant" },
 ];
 
 export default function ProposalDetailScreen() {
+  const accent = useAccentColor();
   const tripId = useTripId();
   const params = useLocalSearchParams<{ proposalId?: string | string[] }>();
   const proposalId = paramToString(params.proposalId);
   const { user } = useAuth();
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [cityHint, setCityHint] = useState("");
+  const [legs, setLegs] = useState<{ value: string; label: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [comment, setComment] = useState("");
   const [saving, setSaving] = useState(false);
@@ -56,6 +62,9 @@ export default function ProposalDetailScreen() {
   const [editTitle, setEditTitle] = useState("");
   const [editLink, setEditLink] = useState("");
   const [editAddress, setEditAddress] = useState("");
+  const [editLegId, setEditLegId] = useState("");
+  const [editFromLegId, setEditFromLegId] = useState("");
+  const [editToLegId, setEditToLegId] = useState("");
   const [editPrice, setEditPrice] = useState("");
   const [editNotes, setEditNotes] = useState("");
   const [editAttachments, setEditAttachments] = useState<PendingAttachment[]>(
@@ -72,6 +81,9 @@ export default function ProposalDetailScreen() {
     setCityHint(
       trip?.legs.map((leg) => leg.city).filter(Boolean).join(", ") ?? ""
     );
+    setLegs(
+      trip?.legs.map((leg) => ({ value: leg.id, label: leg.city })) ?? []
+    );
   }, [tripId, proposalId]);
 
   useFocusEffect(
@@ -83,9 +95,9 @@ export default function ProposalDetailScreen() {
     }, [load])
   );
 
-  async function onVote(value: VoteValue) {
+  async function onToggleLike() {
     if (!user || !tripId || !proposalId) return;
-    await castVote({ tripId, proposalId, uid: user.uid, value });
+    await castVote({ tripId, proposalId, uid: user.uid, value: "love" });
     await load();
   }
 
@@ -103,6 +115,9 @@ export default function ProposalDetailScreen() {
     setEditTitle(proposal.title);
     setEditLink(proposal.link ?? "");
     setEditAddress(proposal.address ?? "");
+    setEditLegId(proposal.legId ?? "");
+    setEditFromLegId(proposal.fromLegId ?? "");
+    setEditToLegId(proposal.toLegId ?? "");
     setEditPrice(proposal.price != null ? String(proposal.price) : "");
     setEditNotes(proposal.notes ?? "");
     setEditAttachments(
@@ -125,6 +140,9 @@ export default function ProposalDetailScreen() {
         title: editTitle,
         link: editLink || null,
         address: editAddress || null,
+        legId: editType === "flight" ? null : editLegId || null,
+        fromLegId: editType === "flight" ? editFromLegId || null : null,
+        toLegId: editType === "flight" ? editToLegId || null : null,
         price: editPrice ? Number(editPrice) : null,
         notes: editNotes || null,
         attachments,
@@ -144,7 +162,7 @@ export default function ProposalDetailScreen() {
   if (loading) {
     return (
       <View className="flex-1 items-center justify-center bg-canvas">
-        <ActivityIndicator color="#2F5D50" />
+        <ActivityIndicator color={accent} />
       </View>
     );
   }
@@ -157,10 +175,10 @@ export default function ProposalDetailScreen() {
     );
   }
 
-  const myVote = proposal.votes.find((v) => v.uid === user?.uid)?.value;
-  const ups = proposal.votes.filter((v) => v.value === "up").length;
-  const downs = proposal.votes.filter((v) => v.value === "down").length;
-  const loves = proposal.votes.filter((v) => v.value === "love").length;
+  const likes = supportScore(proposal);
+  const liked = proposal.votes.some(
+    (v) => v.uid === user?.uid && v.value === "love"
+  );
   const attachments = attachmentsFromEntity(proposal);
 
   return (
@@ -177,8 +195,50 @@ export default function ProposalDetailScreen() {
               label="Type"
               value={editType}
               options={TYPE_OPTIONS}
-              onChange={setEditType}
+              onChange={(next) => {
+                setEditType(next);
+                if (next === "flight") {
+                  setEditLegId("");
+                } else {
+                  setEditFromLegId("");
+                  setEditToLegId("");
+                }
+              }}
             />
+            {legs.length > 0 ? (
+              editType === "flight" ? (
+                <>
+                  <SelectField
+                    label="From leg"
+                    value={editFromLegId}
+                    options={[
+                      { value: "", label: "Select departure city" },
+                      ...legs,
+                    ]}
+                    onChange={setEditFromLegId}
+                  />
+                  <SelectField
+                    label="To leg"
+                    value={editToLegId}
+                    options={[
+                      { value: "", label: "Select arrival city" },
+                      ...legs,
+                    ]}
+                    onChange={setEditToLegId}
+                  />
+                </>
+              ) : (
+                <SelectField
+                  label="Leg (city)"
+                  value={editLegId}
+                  options={[
+                    { value: "", label: "None / whole trip" },
+                    ...legs,
+                  ]}
+                  onChange={setEditLegId}
+                />
+              )
+            ) : null}
             <Field
               label="Title"
               value={editTitle}
@@ -255,15 +315,27 @@ export default function ProposalDetailScreen() {
               </Text>
             ) : null}
             <AddressLink address={proposal.address} />
+            {proposal.legId || proposal.fromLegId || proposal.toLegId ? (
+              <Text className="mt-2 font-sans text-sm text-muted">
+                {proposal.fromLegId || proposal.toLegId
+                  ? [
+                      legs.find((leg) => leg.value === proposal.fromLegId)
+                        ?.label,
+                      legs.find((leg) => leg.value === proposal.toLegId)
+                        ?.label,
+                    ]
+                      .filter(Boolean)
+                      .join(" → ") || "Transport route"
+                  : `Leg: ${
+                      legs.find((leg) => leg.value === proposal.legId)
+                        ?.label ?? "Attached"
+                    }`}
+              </Text>
+            ) : null}
             {proposal.link ? (
-              <Pressable
-                className="mt-3"
-                onPress={() => openExternalUrl(proposal.link!)}
-              >
-                <Text className="font-sans text-base text-accent underline">
-                  Open link
-                </Text>
-              </Pressable>
+              <View className="mt-3">
+                <LinkPreviewCard tripId={tripId} link={proposal.link} />
+              </View>
             ) : null}
             <AttachmentsGallery attachments={attachments} />
             <View className="mt-4">
@@ -277,33 +349,28 @@ export default function ProposalDetailScreen() {
         )}
 
         <Text className="mb-2 mt-8 font-sans-medium text-sm uppercase tracking-wide text-muted">
-          Vote
+          Like
         </Text>
-        <View className="flex-row gap-2">
-          {(
-            [
-              ["up", `👍 ${ups}`],
-              ["down", `👎 ${downs}`],
-              ["love", `❤️ ${loves}`],
-            ] as const
-          ).map(([value, label]) => (
-            <Pressable
-              key={value}
-              onPress={() => onVote(value).catch(console.error)}
-              className={`rounded-full px-4 py-2 ${
-                myVote === value ? "bg-accent" : "bg-accent-soft"
-              }`}
-            >
-              <Text
-                className={`font-sans-medium text-base ${
-                  myVote === value ? "text-white" : "text-accent"
-                }`}
-              >
-                {label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+        <Pressable
+          onPress={() => onToggleLike().catch(console.error)}
+          className={`flex-row items-center gap-2 self-start rounded-full px-4 py-2.5 ${
+            liked ? "bg-accent" : "bg-accent-soft"
+          }`}
+          hitSlop={8}
+        >
+          <Ionicons
+            name={liked ? "heart" : "heart-outline"}
+            size={20}
+            color={liked ? "#FFFFFF" : accent}
+          />
+          <Text
+            className={`font-sans-medium text-base ${
+              liked ? "text-white" : "text-accent"
+            }`}
+          >
+            {likes}
+          </Text>
+        </Pressable>
 
         {proposal.status === "open" ? (
           <View className="mt-6">

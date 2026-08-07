@@ -31,17 +31,26 @@ Proposals, bookings, and agenda activities support shared image/PDF attachments 
 
 Addresses open in Apple Maps on iOS or Google Maps on Android and web.
 
-"Fetch address from link" resolves an address from a pasted link (full or short
-Google Maps links, or booking/restaurant pages via the title) using the
-`resolveAddressFromLink` Cloud Function and the Places API (New). To enable it:
+"Fetch address from link" resolves an address from a pasted link via the
+`resolveAddressFromLink` Cloud Function, using the same idea as pasting a
+booking URL into Google Maps:
+
+1. Text Search the cleaned page URL (tracking params stripped)
+2. Fall back to the typed title
+3. Fall back to the hotel URL slug (Booking.com, Hotels.com, etc.)
+
+Full/short Google Maps links are still parsed locally when possible.
+
+Link previews use [LinkPreview.net](https://docs.linkpreview.net/) via the
+`previewLink` Cloud Function. Put your key in `functions/.env.travel-book-dev`
+as `LINKPREVIEW_API_KEY=...` (never expose it in the Expo client), then redeploy
+functions. Sites that fail return a domain fallback card.
+
+To enable Places address lookup (optional):
 
 1. Enable the API: <https://console.cloud.google.com/apis/library/places.googleapis.com?project=travel-book-dev>
-2. Create an API key: <https://console.cloud.google.com/apis/credentials?project=travel-book-dev>
-   (restrict it to the Places API (New))
+2. Create an API key with **Application restrictions: None** and **API restrictions: Places API (New)**
 3. Put it in `functions/.env.travel-book-dev` as `GOOGLE_PLACES_API_KEY=...`
 4. Redeploy: `npx -y firebase-tools@latest deploy --only functions --project travel-book-dev`
-
-Without a key, the app still parses full Google/Apple Maps URLs locally and
-falls back to manual entry.
 
 See [Constitution.md](Constitution.md) §9 for the roadmap.

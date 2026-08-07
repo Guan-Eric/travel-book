@@ -28,6 +28,7 @@ import {
 import { createExpense, deleteExpense } from "@/services/expenses";
 import { getProposal } from "@/services/proposals";
 import { getTrip } from "@/services/trips";
+import { useAccentColor } from "@/providers/TripThemeProvider";
 import type {
   ExpenseCategory,
   Proposal,
@@ -43,6 +44,7 @@ function categoryForType(type: BookingDraft["type"]): ExpenseCategory {
 }
 
 export default function NewBookingScreen() {
+  const accent = useAccentColor();
   const tripId = useTripId();
   const params = useLocalSearchParams<{
     proposalId?: string | string[];
@@ -60,7 +62,9 @@ export default function NewBookingScreen() {
     type: "hotel",
     address: "",
     link: "",
-    confirmationNumber: "",
+    legId: null,
+    fromLegId: null,
+    toLegId: null,
     startDate: null,
     endDate: null,
     startTime: null,
@@ -89,6 +93,9 @@ export default function NewBookingScreen() {
             type: nextProposal.type,
             link: nextProposal.link ?? "",
             address: nextProposal.address ?? "",
+            legId: nextProposal.legId ?? null,
+            fromLegId: nextProposal.fromLegId ?? null,
+            toLegId: nextProposal.toLegId ?? null,
             cost:
               nextProposal.price != null ? String(nextProposal.price) : "",
           }));
@@ -145,7 +152,9 @@ export default function NewBookingScreen() {
           title: draft.title,
           address: draft.address || null,
           link: draft.link || null,
-          confirmationNumber: draft.confirmationNumber || null,
+          legId: draft.legId,
+          fromLegId: draft.fromLegId,
+          toLegId: draft.toLegId,
           checkIn: draft.type === "hotel" ? draft.startDate : null,
           checkOut: draft.type === "hotel" ? draft.endDate : null,
           departureAt:
@@ -163,7 +172,6 @@ export default function NewBookingScreen() {
           type: draft.type,
           title: draft.title,
           address: draft.address || null,
-          confirmationNumber: draft.confirmationNumber || null,
           checkIn: draft.type === "hotel" ? draft.startDate : null,
           checkOut: draft.type === "hotel" ? draft.endDate : null,
           departureAt:
@@ -174,6 +182,9 @@ export default function NewBookingScreen() {
           number: draft.number || null,
           cost: draft.cost ? Number(draft.cost) : null,
           link: draft.link || null,
+          legId: draft.legId,
+          fromLegId: draft.fromLegId,
+          toLegId: draft.toLegId,
           attachments: uploaded,
         });
       }
@@ -216,7 +227,7 @@ export default function NewBookingScreen() {
   if (loading) {
     return (
       <View className="flex-1 items-center justify-center bg-canvas">
-        <ActivityIndicator color="#2F5D50" />
+        <ActivityIndicator color={accent} />
       </View>
     );
   }
@@ -238,7 +249,9 @@ export default function NewBookingScreen() {
         onChange={setDraft}
         lockedType={Boolean(proposal)}
         tripId={tripId}
-        cityHint={trip?.legs.map((leg) => leg.city).join(", ")}
+        legOptions={
+          trip?.legs.map((leg) => ({ value: leg.id, label: leg.city })) ?? []
+        }
       />
       <AttachmentsField attachments={attachments} onChange={setAttachments} />
       {trip && Number(draft.cost) > 0 ? (

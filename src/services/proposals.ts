@@ -63,6 +63,9 @@ export async function createProposal(input: {
   title: string;
   link?: string | null;
   address?: string | null;
+  legId?: string | null;
+  fromLegId?: string | null;
+  toLegId?: string | null;
   price?: number | null;
   photoUri?: string | null;
   noteImageUris?: string[];
@@ -90,6 +93,9 @@ export async function createProposal(input: {
     title: input.title.trim(),
     link: input.link?.trim() || null,
     address: input.address?.trim() || null,
+    legId: input.legId?.trim() || null,
+    fromLegId: input.fromLegId?.trim() || null,
+    toLegId: input.toLegId?.trim() || null,
     price:
       input.price != null && !Number.isNaN(input.price) ? input.price : null,
     photoUri: input.photoUri ?? null,
@@ -119,6 +125,9 @@ export async function createProposal(input: {
     title: proposal.title,
     link: proposal.link,
     address: proposal.address,
+    legId: proposal.legId,
+    fromLegId: proposal.fromLegId,
+    toLegId: proposal.toLegId,
     price: proposal.price,
     photoUri: proposal.photoUri,
     noteImageUris: proposal.noteImageUris,
@@ -152,6 +161,14 @@ export async function castVote(input: {
   value: VoteValue;
 }): Promise<Proposal> {
   const apply = (proposal: Proposal): Proposal => {
+    const existing = proposal.votes.find((v) => v.uid === input.uid);
+    // Heart toggle: tapping love again removes the like.
+    if (input.value === "love" && existing?.value === "love") {
+      return {
+        ...proposal,
+        votes: proposal.votes.filter((v) => v.uid !== input.uid),
+      };
+    }
     const votes = proposal.votes.filter((v) => v.uid !== input.uid);
     votes.push({ uid: input.uid, value: input.value });
     return { ...proposal, votes };
@@ -190,6 +207,9 @@ export async function updateProposal(
       | "title"
       | "link"
       | "address"
+      | "legId"
+      | "fromLegId"
+      | "toLegId"
       | "price"
       | "notes"
       | "noteImageUris"
@@ -208,6 +228,18 @@ export async function updateProposal(
       changes.address === undefined
         ? current.address
         : changes.address?.trim() || null,
+    legId:
+      changes.legId === undefined
+        ? current.legId
+        : changes.legId?.trim() || null,
+    fromLegId:
+      changes.fromLegId === undefined
+        ? current.fromLegId
+        : changes.fromLegId?.trim() || null,
+    toLegId:
+      changes.toLegId === undefined
+        ? current.toLegId
+        : changes.toLegId?.trim() || null,
     notes:
       changes.notes === undefined
         ? current.notes

@@ -3,6 +3,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { simplifyDebts } from "./balances";
 export { resolveAddressFromLink } from "./places";
+export { previewLink } from "./preview";
 
 initializeApp();
 const db = getFirestore();
@@ -20,6 +21,8 @@ export const recomputeBalancesOnExpenseWrite = onDocumentWritten(
       payerId: string;
       amount: number;
       splitDetails: { uid: string; amount: number }[];
+      isEstimate?: boolean;
+      kind?: "expense" | "settlement";
     });
     const balances = simplifyDebts(expenses);
     await db.collection("trips").doc(tripId).update({

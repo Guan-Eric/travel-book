@@ -34,6 +34,7 @@ type Props = {
   value?: string | null;
   onChange: (ymd: string) => void;
   minimumDate?: Date;
+  maximumDate?: Date;
   disabled?: boolean;
 };
 
@@ -42,6 +43,7 @@ export function DateField({
   value,
   onChange,
   minimumDate,
+  maximumDate,
   disabled,
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -86,6 +88,7 @@ export function DateField({
           display="calendar"
           onChange={onAndroidPick}
           minimumDate={minimumDate}
+          maximumDate={maximumDate}
         />
       ) : null}
 
@@ -115,6 +118,7 @@ export function DateField({
                     if (date) setDraft(date);
                   }}
                   minimumDate={minimumDate}
+                  maximumDate={maximumDate}
                   style={{ alignSelf: "center" }}
                 />
               </View>

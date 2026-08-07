@@ -64,6 +64,9 @@ export async function createBookingFromProposal(
       | "title"
       | "address"
       | "link"
+      | "legId"
+      | "fromLegId"
+      | "toLegId"
       | "checkIn"
       | "checkOut"
       | "confirmationNumber"
@@ -86,6 +89,9 @@ export async function createBookingFromProposal(
     title: extras.title?.trim() || proposal.title,
     address: extras.address ?? proposal.address ?? null,
     link: extras.link ?? proposal.link ?? null,
+    legId: extras.legId ?? proposal.legId ?? null,
+    fromLegId: extras.fromLegId ?? proposal.fromLegId ?? null,
+    toLegId: extras.toLegId ?? proposal.toLegId ?? null,
     confirmationNumber: extras.confirmationNumber ?? null,
     checkIn: extras.checkIn ?? null,
     checkOut: extras.checkOut ?? null,
@@ -158,6 +164,9 @@ export async function updateBooking(
       | "type"
       | "address"
       | "link"
+      | "legId"
+      | "fromLegId"
+      | "toLegId"
       | "confirmationNumber"
       | "checkIn"
       | "checkOut"

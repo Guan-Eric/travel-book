@@ -1,14 +1,17 @@
-import { Pressable, Text, View, type PressableProps } from "react-native";
+import { Text, View, type PressableProps } from "react-native";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
 
-type Props = PressableProps & {
+type Props = Omit<PressableProps, "children" | "style"> & {
   label: string;
   variant?: "primary" | "secondary" | "ghost";
+  className?: string;
 };
 
 export function Button({
   label,
   variant = "primary",
   disabled,
+  className = "",
   ...props
 }: Props) {
   const base =
@@ -25,16 +28,16 @@ export function Button({
         : "text-muted";
 
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       disabled={disabled}
-      className={`rounded-card px-5 py-3.5 active:opacity-80 ${base} ${disabled ? "opacity-40" : ""}`}
+      className={`rounded-card px-5 py-3.5 ${base} ${disabled ? "opacity-40" : ""} ${className}`}
       {...props}
     >
       <Text className={`text-center font-sans-medium text-base ${text}`}>
         {label}
       </Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

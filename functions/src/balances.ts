@@ -4,6 +4,8 @@ type ExpenseDoc = {
   payerId: string;
   amount: number;
   splitDetails: ExpenseSplit[];
+  isEstimate?: boolean;
+  kind?: "expense" | "settlement";
 };
 
 type SimplifiedDebt = {
@@ -17,6 +19,7 @@ export function simplifyDebts(expenses: ExpenseDoc[]): SimplifiedDebt[] {
   const net = new Map<string, number>();
 
   for (const expense of expenses) {
+    if (expense.isEstimate) continue;
     net.set(expense.payerId, (net.get(expense.payerId) ?? 0) + expense.amount);
     for (const split of expense.splitDetails ?? []) {
       net.set(split.uid, (net.get(split.uid) ?? 0) - split.amount);

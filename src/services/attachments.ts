@@ -4,6 +4,7 @@ import {
   isFirebaseConfigured,
 } from "@/lib/firebase";
 import { createId } from "@/lib/ids";
+import { ensureTripMemberIds } from "@/services/trips";
 import type { Attachment } from "@/types/models";
 
 export const MAX_ATTACHMENTS = 8;
@@ -90,6 +91,8 @@ export async function uploadAttachments(input: {
       createdBy: input.uid,
     }));
   }
+
+  await ensureTripMemberIds(input.tripId);
 
   return Promise.all(
     selected.map(async (item, index) => {

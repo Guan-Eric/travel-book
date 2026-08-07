@@ -16,6 +16,7 @@ import type {
   Comment,
   Expense,
   ExpenseCategory,
+  ExpenseKind,
   SplitDetail,
   SplitType,
 } from "@/types/models";
@@ -44,6 +45,7 @@ export async function createExpense(input: {
   splitType: SplitType;
   splitDetails?: SplitDetail[];
   isEstimate?: boolean;
+  kind?: ExpenseKind;
   createdBy: string;
   currency?: string;
   sourceBookingId?: string | null;
@@ -60,6 +62,7 @@ export async function createExpense(input: {
     amount: input.amount,
     currency: input.currency ?? "USD",
     category: input.category,
+    kind: input.kind ?? "expense",
     payerId: input.payerId,
     payerName: input.payerName,
     splitType: input.splitType,
@@ -86,6 +89,49 @@ export async function createExpense(input: {
   );
   // Balances recomputed by Cloud Function on write.
   return expense;
+}
+
+/**
+ * Record that `fromUid` paid `toUid` `amount` to settle debt.
+ * Ledger: payer = who paid cash; sole split = recipient.
+ */
+export async function createSettlement(input: {
+  tripId: string;
+  fromUid: string;
+  fromName: string;
+  toUid: string;
+  toName: string;
+  amount: number;
+  createdBy: string;
+}): Promise<Expense> {
+  const amount = Math.round(input.amount * 100) / 100;
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new Error("Enter a valid payment amount.");
+  }
+  if (input.fromUid === input.toUid) {
+    throw new Error("Cannot settle with yourself.");
+  }
+
+  return createExpense({
+    tripId: input.tripId,
+    title: `Payment: ${input.fromName} → ${input.toName}`,
+    amount,
+    category: "other",
+    kind: "settlement",
+    payerId: input.fromUid,
+    payerName: input.fromName,
+    memberIds: [input.toUid],
+    splitType: "itemized",
+    splitDetails: [
+      {
+        uid: input.toUid,
+        amount,
+        label: "Settlement",
+      },
+    ],
+    isEstimate: false,
+    createdBy: input.createdBy,
+  });
 }
 
 export async function getExpense(
@@ -201,6 +247,7 @@ export function categoryTotals(expenses: Expense[]) {
   const actual: Partial<Record<ExpenseCategory, number>> = {};
   const estimated: Partial<Record<ExpenseCategory, number>> = {};
   for (const e of expenses) {
+    if ((e.kind ?? "expense") === "settlement") continue;
     const bucket = e.isEstimate ? estimated : actual;
     bucket[e.category] = (bucket[e.category] ?? 0) + e.amount;
   }

@@ -1,12 +1,22 @@
 rules_version = '2';
-// Membership is checked against Firestore trips/{tripId}.memberIds
-// (cross-service rules; requires the Storage->Firestore IAM grant).
+// Membership is checked against Firestore trips/{tripId}.memberIds.
+// Cross-service rules require the Storage service agent to hold
+// roles/firebaserules.firestoreServiceAgent (granted during deploy).
 service firebase.storage {
   match /b/{bucket}/o {
+    function tripData(tripId) {
+      return firestore.get(/databases/(default)/documents/trips/$(tripId)).data;
+    }
+
     function isTripMember(tripId) {
       return request.auth != null
-        && request.auth.uid in
-          firestore.get(/databases/(default)/documents/trips/$(tripId)).data.memberIds;
+        && (
+          (
+            'memberIds' in tripData(tripId)
+            && request.auth.uid in tripData(tripId).memberIds
+          )
+          || request.auth.uid == tripData(tripId).ownerId
+        );
     }
 
     function isAllowedAttachment() {

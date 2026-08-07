@@ -1,3 +1,9 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  /* Brand plum / lavender — RGB channels for alpha utilities */
+  --color-accent: 72 42 104;
+  --color-accent-soft: 237 232 245;
+}

@@ -1,22 +1,22 @@
 import { Stack } from "expo-router";
-import { TripsBackButton } from "@/components/TripsBackButton";
+import { BRAND } from "@/theme/palette";
 
 export default function ProposalsStackLayout() {
   return (
     <Stack
       screenOptions={{
         headerShadowVisible: false,
-        headerStyle: { backgroundColor: "#F7F5F2" },
-        headerTintColor: "#1C1A17",
+        headerStyle: { backgroundColor: BRAND.canvas },
+        headerTintColor: BRAND.ink,
         headerTitleStyle: { fontFamily: "DMSans_500Medium" },
-        contentStyle: { backgroundColor: "#F7F5F2" },
+        contentStyle: { backgroundColor: BRAND.canvas },
       }}
     >
       <Stack.Screen
         name="index"
         options={{
           title: "Proposals",
-          headerLeft: () => <TripsBackButton />,
+          headerLeft: () => null,
         }}
       />
       <Stack.Screen name="new" options={{ title: "New proposal" }} />

@@ -1,51 +1,57 @@
 import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   Text,
   View,
 } from "react-native";
 import { Link, useFocusEffect } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
 import { CategoryChips } from "@/components/CategoryChips";
+import { LegChips } from "@/components/LegChips";
 import { Button } from "@/components/ui";
 import { useTripId } from "@/hooks/useTripId";
 import {
   filterAndSortProposals,
   supportScore,
   type CategoryFilter,
+  type LegFilter,
   type ProposalSort,
 } from "@/lib/filters";
+import { routeLabel, typeLabel } from "@/lib/legs";
 import { useAuth } from "@/providers/AuthProvider";
+import { useAccentColor } from "@/providers/TripThemeProvider";
 import { castVote, listProposals } from "@/services/proposals";
-import type { Proposal, VoteValue } from "@/types/models";
-
-function voteCounts(p: Proposal) {
-  return {
-    up: p.votes.filter((v) => v.value === "up").length,
-    down: p.votes.filter((v) => v.value === "down").length,
-    love: p.votes.filter((v) => v.value === "love").length,
-  };
-}
+import { getTrip } from "@/services/trips";
+import type { Proposal, TripLeg } from "@/types/models";
 
 export default function ProposalsListScreen() {
+  const accent = useAccentColor();
   const tripId = useTripId();
   const { user } = useAuth();
   const [proposals, setProposals] = useState<Proposal[]>([]);
+  const [legs, setLegs] = useState<TripLeg[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [category, setCategory] = useState<CategoryFilter>("all");
+  const [legFilter, setLegFilter] = useState<LegFilter>("all");
   const [sort, setSort] = useState<ProposalSort>("newest");
 
   const visibleProposals = useMemo(
-    () => filterAndSortProposals(proposals, category, sort),
-    [proposals, category, sort]
+    () => filterAndSortProposals(proposals, category, sort, legFilter),
+    [proposals, category, sort, legFilter]
   );
 
   const load = useCallback(async () => {
-    setProposals(await listProposals(tripId));
+    const [nextProposals, trip] = await Promise.all([
+      listProposals(tripId),
+      getTrip(tripId),
+    ]);
+    setProposals(nextProposals);
+    setLegs(trip?.legs ?? []);
     setError(null);
   }, [tripId]);
 
@@ -60,16 +66,16 @@ export default function ProposalsListScreen() {
     }, [load])
   );
 
-  async function onVote(proposalId: string, value: VoteValue) {
+  async function onToggleLike(proposalId: string) {
     if (!user) return;
-    await castVote({ tripId, proposalId, uid: user.uid, value });
+    await castVote({ tripId, proposalId, uid: user.uid, value: "love" });
     await load();
   }
 
   if (loading) {
     return (
       <View className="flex-1 items-center justify-center bg-canvas">
-        <ActivityIndicator color="#2F5D50" />
+        <ActivityIndicator color={accent} />
       </View>
     );
   }
@@ -94,24 +100,26 @@ export default function ProposalsListScreen() {
         }
       >
         <Text className="mb-4 font-sans text-base leading-6 text-muted">
-          Browse ideas, vote, and open a proposal to discuss. Confirm winners as
-          bookings when the group is ready.
+          Browse ideas, heart the ones you like, and open a proposal to discuss.
+          Confirm winners as bookings when the group is ready.
         </Text>
 
         <CategoryChips value={category} onChange={setCategory} />
+        <LegChips legs={legs} value={legFilter} onChange={setLegFilter} />
 
         <View className="mb-4 flex-row gap-2">
           {(
             [
               ["newest", "Newest"],
-              ["mostSupported", "Most supported"],
+              ["mostLiked", "Most liked"],
             ] as const
           ).map(([value, label]) => {
             const active = sort === value;
             return (
-              <Pressable
+              <AnimatedPressable
                 key={value}
                 onPress={() => setSort(value)}
+                scaleTo={0.94}
                 className={`rounded-full px-3.5 py-2 ${
                   active ? "bg-ink" : "bg-card border border-line"
                 }`}
@@ -123,7 +131,7 @@ export default function ProposalsListScreen() {
                 >
                   {label}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             );
           })}
         </View>
@@ -136,30 +144,36 @@ export default function ProposalsListScreen() {
           <View className="rounded-panel border border-line bg-card px-5 py-8">
             <Text className="font-display text-xl text-ink">No proposals yet</Text>
             <Text className="mt-2 font-sans text-base leading-6 text-muted">
-              Suggest a hotel, flight, activity, or restaurant for the group to
-              vote on.
+              Suggest a hotel, transport, activity, or restaurant for the group
+              to vote on.
             </Text>
           </View>
         ) : (
           visibleProposals.map((p) => {
-            const counts = voteCounts(p);
-            const myVote = p.votes.find((v) => v.uid === user?.uid)?.value;
+            const liked = p.votes.some(
+              (v) => v.uid === user?.uid && v.value === "love"
+            );
+            const likes = supportScore(p);
+            const route = routeLabel(legs, p);
             return (
               <View
                 key={p.id}
                 className="mb-4 rounded-panel border border-line bg-card p-4"
               >
                 <Link href={`/trip/${tripId}/proposals/${p.id}`} asChild>
-                  <Pressable className="active:opacity-90">
+                  <AnimatedPressable>
                     <Text className="font-sans text-xs uppercase tracking-wide text-muted">
-                      {p.type} · {p.status}
-                      {sort === "mostSupported"
-                        ? ` · ${supportScore(p)} support`
-                        : ""}
+                      {typeLabel(p.type)} · {p.status}
+                      {sort === "mostLiked" ? ` · ${likes} liked` : ""}
                     </Text>
                     <Text className="mt-1 font-display text-xl text-ink">
                       {p.title}
                     </Text>
+                    {route ? (
+                      <Text className="mt-1 font-sans text-sm text-accent">
+                        {route}
+                      </Text>
+                    ) : null}
                     {p.price != null ? (
                       <Text className="mt-1 font-sans text-base text-muted">
                         ${p.price.toFixed(2)}
@@ -174,34 +188,30 @@ export default function ProposalsListScreen() {
                     <Text className="mt-2 font-sans text-sm text-accent">
                       View details →
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 </Link>
 
-                <View className="mt-3 flex-row gap-2">
-                  {(
-                    [
-                      ["up", `👍 ${counts.up}`],
-                      ["down", `👎 ${counts.down}`],
-                      ["love", `❤️ ${counts.love}`],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <Pressable
-                      key={value}
-                      onPress={() => onVote(p.id, value).catch(console.error)}
-                      className={`rounded-full px-3 py-1.5 ${
-                        myVote === value ? "bg-accent" : "bg-accent-soft"
-                      }`}
-                    >
-                      <Text
-                        className={`font-sans-medium text-sm ${
-                          myVote === value ? "text-white" : "text-accent"
-                        }`}
-                      >
-                        {label}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
+                <AnimatedPressable
+                  onPress={() => onToggleLike(p.id).catch(console.error)}
+                  scaleTo={0.94}
+                  className={`mt-3 flex-row items-center gap-2 self-start rounded-full px-3.5 py-2 ${
+                    liked ? "bg-accent" : "bg-accent-soft"
+                  }`}
+                  hitSlop={8}
+                >
+                  <Ionicons
+                    name={liked ? "heart" : "heart-outline"}
+                    size={18}
+                    color={liked ? "#FFFFFF" : accent}
+                  />
+                  <Text
+                    className={`font-sans-medium text-sm ${
+                      liked ? "text-white" : "text-accent"
+                    }`}
+                  >
+                    {likes}
+                  </Text>
+                </AnimatedPressable>
               </View>
             );
           })

@@ -1,6 +1,11 @@
-import { getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { defineString } from "firebase-functions/params";
+import {
+  assertTripMember,
+  cleanPageUrl,
+  parseHttpUrl,
+  stripWww,
+} from "./http";
 
 const googlePlacesApiKey = defineString("GOOGLE_PLACES_API_KEY", {
   default: "",
@@ -22,10 +27,6 @@ type PlaceSuggestion = {
 
 /** Hosts allowed as short-link redirect sources. */
 const SHORT_LINK_HOSTS = new Set(["maps.app.goo.gl", "goo.gl", "g.co"]);
-
-function stripWww(host: string): string {
-  return host.replace(/^www\./, "").toLowerCase();
-}
 
 function isGoogleMapsHost(host: string): boolean {
   const h = stripWww(host);
@@ -160,7 +161,8 @@ async function searchPlaces(
           "places.id,places.displayName,places.formattedAddress",
       },
       body: JSON.stringify({
-        textQuery: query.slice(0, 200),
+        // Maps-style URL paste can be longer than a name; keep under API limits.
+        textQuery: query.slice(0, 512),
         maxResultCount: 5,
       }),
     }
@@ -188,13 +190,24 @@ async function searchPlaces(
     .filter((place) => place.placeId && place.address);
 }
 
+function withCity(query: string, cityHint?: string | null): string {
+  const city = cityHint?.trim();
+  return city ? `${query} ${city}` : query;
+}
+
 /**
- * Resolves an address from a pasted link for a trip member. Supports full
- * and short Google Maps links plus generic booking/restaurant URLs (using the
- * title hint and link slug as the search phrase). Never scrapes page content.
+ * Resolves an address from a pasted link for a trip member.
+ *
+ * Strategy (closest public equivalent to pasting a Booking.com link into
+ * Google Maps):
+ * 1. Maps URLs — extract query / place path locally
+ * 2. Booking/hotel/other links — Text Search the cleaned page URL first
+ * 3. Fall back to title hint, then URL slug
+ *
+ * Never scrapes page HTML (Booking.com blocks server fetches).
  */
 export const resolveAddressFromLink = onCall(
-  { timeoutSeconds: 20 },
+  { timeoutSeconds: 25 },
   async (request) => {
     if (!request.auth?.uid) {
       throw new HttpsError("unauthenticated", "Sign in to look up addresses.");
@@ -207,21 +220,7 @@ export const resolveAddressFromLink = onCall(
       throw new HttpsError("invalid-argument", "tripId and link are required.");
     }
 
-    const tripSnap = await getFirestore()
-      .collection("trips")
-      .doc(tripId)
-      .get();
-    if (!tripSnap.exists) {
-      throw new HttpsError("not-found", "Trip not found.");
-    }
-    const memberIds =
-      (tripSnap.data()?.memberIds as string[] | undefined) ?? [];
-    if (!memberIds.includes(request.auth.uid)) {
-      throw new HttpsError(
-        "permission-denied",
-        "Only trip members can look up addresses."
-      );
-    }
+    await assertTripMember(tripId, request.auth.uid);
 
     const apiKey = googlePlacesApiKey.value();
     if (!apiKey) {
@@ -231,40 +230,56 @@ export const resolveAddressFromLink = onCall(
       );
     }
 
-    let url: URL;
-    try {
-      url = new URL(
-        /^https?:\/\//i.test(rawLink) ? rawLink : `https://${rawLink}`
-      );
-    } catch {
-      throw new HttpsError("invalid-argument", "That is not a valid link.");
-    }
-    if (url.protocol !== "https:" && url.protocol !== "http:") {
-      throw new HttpsError("invalid-argument", "Only web links are supported.");
-    }
-
-    let query: string | null = null;
+    let url = parseHttpUrl(rawLink);
 
     if (isGoogleMapsHost(url.hostname) || isAppleMapsHost(url.hostname)) {
-      query = extractQueryFromMapsUrl(url);
-    } else if (SHORT_LINK_HOSTS.has(stripWww(url.hostname))) {
+      const query = extractQueryFromMapsUrl(url);
+      if (!query) return { places: [] as PlaceSuggestion[] };
+      return {
+        places: await searchPlaces(withCity(query, data.cityHint), apiKey),
+      };
+    }
+
+    if (SHORT_LINK_HOSTS.has(stripWww(url.hostname))) {
       const resolved = await resolveShortLink(url);
-      if (resolved) query = extractQueryFromMapsUrl(resolved);
+      if (resolved) {
+        const query = extractQueryFromMapsUrl(resolved);
+        if (query) {
+          return {
+            places: await searchPlaces(
+              withCity(query, data.cityHint),
+              apiKey
+            ),
+          };
+        }
+        url = resolved;
+      }
     }
 
-    if (!query) {
-      const titleHint = data.titleHint?.trim();
-      query = titleHint || queryFromHotelUrl(url) || queryFromGenericUrl(url);
-    }
-    if (!query) {
-      return { places: [] as PlaceSuggestion[] };
-    }
-
-    const cityHint = data.cityHint?.trim();
-    const places = await searchPlaces(
-      cityHint ? `${query} ${cityHint}` : query,
+    // 1) Maps-style: search Places with the cleaned booking URL itself.
+    const pageUrl = cleanPageUrl(url);
+    let places = await searchPlaces(
+      withCity(pageUrl, data.cityHint),
       apiKey
     );
+    if (places.length) return { places };
+
+    // 2) Title hint (user typed hotel name).
+    const titleHint = data.titleHint?.trim();
+    if (titleHint) {
+      places = await searchPlaces(withCity(titleHint, data.cityHint), apiKey);
+      if (places.length) return { places };
+    }
+
+    // 3) Hotel / generic slug from the path.
+    const slugQuery =
+      queryFromHotelUrl(url) || queryFromGenericUrl(url);
+    if (slugQuery) {
+      places = await searchPlaces(
+        withCity(slugQuery, data.cityHint),
+        apiKey
+      );
+    }
     return { places };
   }
 );

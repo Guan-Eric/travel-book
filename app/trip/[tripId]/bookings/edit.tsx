@@ -28,6 +28,7 @@ import {
   updateExpense,
 } from "@/services/expenses";
 import { getTrip } from "@/services/trips";
+import { useAccentColor } from "@/providers/TripThemeProvider";
 import type {
   Booking,
   Expense,
@@ -44,6 +45,7 @@ function categoryForType(type: BookingDraft["type"]): ExpenseCategory {
 }
 
 export default function EditBookingScreen() {
+  const accent = useAccentColor();
   const tripId = useTripId();
   const params = useLocalSearchParams<{ bookingId?: string | string[] }>();
   const bookingId = paramToString(params.bookingId);
@@ -61,7 +63,9 @@ export default function EditBookingScreen() {
     type: "hotel",
     address: "",
     link: "",
-    confirmationNumber: "",
+    legId: null,
+    fromLegId: null,
+    toLegId: null,
     startDate: null,
     endDate: null,
     startTime: null,
@@ -87,7 +91,9 @@ export default function EditBookingScreen() {
           type: nextBooking.type,
           address: nextBooking.address ?? "",
           link: nextBooking.link ?? "",
-          confirmationNumber: nextBooking.confirmationNumber ?? "",
+          legId: nextBooking.legId ?? null,
+          fromLegId: nextBooking.fromLegId ?? null,
+          toLegId: nextBooking.toLegId ?? null,
           startDate: nextBooking.departureAt ?? nextBooking.checkIn ?? null,
           endDate: nextBooking.arrivalAt ?? nextBooking.checkOut ?? null,
           startTime: nextBooking.startTime ?? null,
@@ -142,7 +148,9 @@ export default function EditBookingScreen() {
         type: draft.type,
         address: draft.address || null,
         link: draft.link || null,
-        confirmationNumber: draft.confirmationNumber || null,
+        legId: draft.legId,
+        fromLegId: draft.fromLegId,
+        toLegId: draft.toLegId,
         checkIn: draft.type === "hotel" ? draft.startDate : null,
         checkOut: draft.type === "hotel" ? draft.endDate : null,
         departureAt: draft.type === "hotel" ? null : draft.startDate,
@@ -214,7 +222,7 @@ export default function EditBookingScreen() {
   if (loading) {
     return (
       <View className="flex-1 items-center justify-center bg-canvas">
-        <ActivityIndicator color="#2F5D50" />
+        <ActivityIndicator color={accent} />
       </View>
     );
   }
@@ -229,7 +237,9 @@ export default function EditBookingScreen() {
         value={draft}
         onChange={setDraft}
         tripId={tripId}
-        cityHint={trip?.legs.map((leg) => leg.city).join(", ")}
+        legOptions={
+          trip?.legs.map((leg) => ({ value: leg.id, label: leg.city })) ?? []
+        }
       />
       <AttachmentsField attachments={attachments} onChange={setAttachments} />
       {trip && Number(draft.cost) > 0 ? (

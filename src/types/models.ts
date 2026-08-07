@@ -49,6 +49,8 @@ export type Trip = {
   id: string;
   name: string;
   coverPhotoUri?: string | null;
+  /** Hex accent for this trip's UI; null/undefined uses brand plum. */
+  accentColor?: string | null;
   startDate?: string | null;
   endDate?: string | null;
   datesTbd: boolean;
@@ -83,6 +85,12 @@ export type Proposal = {
   title: string;
   link?: string | null;
   address?: string | null;
+  /** Optional trip leg this proposal belongs to (hotel / activity / food) */
+  legId?: string | null;
+  /** Transport: departure city leg */
+  fromLegId?: string | null;
+  /** Transport: arrival city leg */
+  toLegId?: string | null;
   price?: number | null;
   photoUri?: string | null;
   /** @deprecated Prefer attachments */
@@ -106,6 +114,12 @@ export type Booking = {
   title: string;
   address?: string | null;
   link?: string | null;
+  /** Optional trip leg this booking belongs to (hotel / activity / food) */
+  legId?: string | null;
+  /** Transport: departure city leg */
+  fromLegId?: string | null;
+  /** Transport: arrival city leg */
+  toLegId?: string | null;
   confirmationNumber?: string | null;
   checkIn?: string | null;
   checkOut?: string | null;
@@ -134,6 +148,10 @@ export type AgendaBlock = {
   attachments?: Attachment[];
   sourceBookingId?: string | null;
   generated?: boolean;
+  /** City / route tags for agenda display */
+  legId?: string | null;
+  fromLegId?: string | null;
+  toLegId?: string | null;
   order: number;
   createdAt?: number;
   updatedAt?: number;
@@ -158,6 +176,8 @@ export type SplitDetail = {
   label?: string | null;
 };
 
+export type ExpenseKind = "expense" | "settlement";
+
 export type Expense = {
   id: string;
   tripId: string;
@@ -165,6 +185,8 @@ export type Expense = {
   amount: number;
   currency: string;
   category: ExpenseCategory;
+  /** Defaults to "expense" for legacy docs. */
+  kind?: ExpenseKind;
   payerId: string;
   payerName: string;
   splitType: SplitType;
