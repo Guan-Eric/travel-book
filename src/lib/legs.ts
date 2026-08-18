@@ -1,5 +1,22 @@
 import type { ProposalType, TripLeg } from "@/types/models";
 
+/** Sort legs by arrive date, then leave date, then city. */
+export function sortLegsByDate(legs: TripLeg[]): TripLeg[] {
+  return legs.slice().sort((a, b) => {
+    const aStart = a.startDate ?? "";
+    const bStart = b.startDate ?? "";
+    if (aStart && bStart && aStart !== bStart) return aStart < bStart ? -1 : 1;
+    if (aStart && !bStart) return -1;
+    if (!aStart && bStart) return 1;
+    const aEnd = a.endDate ?? "";
+    const bEnd = b.endDate ?? "";
+    if (aEnd && bEnd && aEnd !== bEnd) return aEnd < bEnd ? -1 : 1;
+    if (aEnd && !bEnd) return -1;
+    if (!aEnd && bEnd) return 1;
+    return a.city.localeCompare(b.city);
+  });
+}
+
 /** Stored value remains "flight" for backward compatibility; UI says Transport. */
 export function isTransportType(type: ProposalType): boolean {
   return type === "flight";

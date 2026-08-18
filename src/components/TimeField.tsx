@@ -101,7 +101,7 @@ export function TimeField({ label, value, onChange, disabled }: Props) {
               className="rounded-t-panel bg-canvas px-4 pb-10 pt-4"
               onPress={(e) => e.stopPropagation()}
             >
-              <Text className="mb-2 font-display text-xl text-ink">{label}</Text>
+              <Text className="mb-2 font-sans-bold text-xl text-ink">{label}</Text>
               <View className="items-center rounded-panel bg-card py-2">
                 <DateTimePicker
                   value={draft}

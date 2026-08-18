@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
 import { Alert, ScrollView, Text } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { AddressField } from "@/components/AddressField";
 import { AttachmentsField } from "@/components/AttachmentsField";
 import { Field } from "@/components/Field";
 import { SelectField } from "@/components/SelectField";
 import { Button } from "@/components/ui";
 import { useTripId } from "@/hooks/useTripId";
-import { extractAddressFromMapsLink } from "@/lib/links";
 import { isTransportType } from "@/lib/legs";
 import { useAuth } from "@/providers/AuthProvider";
 import {
@@ -27,6 +26,11 @@ const TYPE_OPTIONS: { value: ProposalType; label: string }[] = [
 
 export default function NewProposalScreen() {
   const tripId = useTripId();
+  const params = useLocalSearchParams<{
+    link?: string;
+    imageUri?: string;
+    imageName?: string;
+  }>();
   const { user, ensureSignedIn, authError } = useAuth();
   const [title, setTitle] = useState("");
   const [type, setType] = useState<ProposalType>("activity");
@@ -35,7 +39,6 @@ export default function NewProposalScreen() {
   const [price, setPrice] = useState("");
   const [notes, setNotes] = useState("");
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
-  const [cityHint, setCityHint] = useState("");
   const [legs, setLegs] = useState<{ value: string; label: string }[]>([]);
   const [legId, setLegId] = useState("");
   const [fromLegId, setFromLegId] = useState("");
@@ -45,15 +48,34 @@ export default function NewProposalScreen() {
   useEffect(() => {
     getTrip(tripId)
       .then((trip) => {
-        setCityHint(
-          trip?.legs.map((leg) => leg.city).filter(Boolean).join(", ") ?? ""
-        );
         setLegs(
           trip?.legs.map((leg) => ({ value: leg.id, label: leg.city })) ?? []
         );
       })
       .catch(() => undefined);
   }, [tripId]);
+
+  useEffect(() => {
+    const sharedLink = typeof params.link === "string" ? params.link.trim() : "";
+    if (sharedLink) setLink(sharedLink);
+    const imageUri =
+      typeof params.imageUri === "string" ? params.imageUri.trim() : "";
+    if (imageUri) {
+      setAttachments((prev) => {
+        if (prev.some((item) => item.uri === imageUri)) return prev;
+        return [
+          ...prev,
+          {
+            uri: imageUri,
+            name:
+              (typeof params.imageName === "string" && params.imageName) ||
+              "Shared photo.jpg",
+            mimeType: "image/jpeg",
+          },
+        ];
+      });
+    }
+  }, [params.link, params.imageUri, params.imageName]);
 
   async function onCreate() {
     if (!title.trim()) {
@@ -168,22 +190,11 @@ export default function NewProposalScreen() {
       <Field
         label="Link (optional)"
         value={link}
-        onChangeText={(text) => {
-          setLink(text);
-          const extracted = extractAddressFromMapsLink(text);
-          if (!address && extracted) setAddress(extracted);
-        }}
+        onChangeText={setLink}
         autoCapitalize="none"
-        placeholder="https://"
+        placeholder="https://hotel.com/…"
       />
-      <AddressField
-        value={address}
-        onChange={setAddress}
-        tripId={tripId}
-        link={link}
-        queryHint={title}
-        cityHint={cityHint}
-      />
+      <AddressField value={address} onChange={setAddress} />
       <Field
         label="Price (optional)"
         value={price}
@@ -197,6 +208,7 @@ export default function NewProposalScreen() {
         onChangeText={setNotes}
         placeholder="Why this works for the group"
         multiline
+        variant="box"
       />
       <AttachmentsField attachments={attachments} onChange={setAttachments} />
 

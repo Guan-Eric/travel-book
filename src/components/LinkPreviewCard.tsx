@@ -16,6 +16,10 @@ import {
 type Props = {
   tripId: string;
   link?: string | null;
+  /** Compact square thumbnail for list rows. */
+  compact?: boolean;
+  /** Compact square size in px (default 128). */
+  compactSize?: number;
 };
 
 function hostnameLabel(link: string): string {
@@ -27,10 +31,14 @@ function hostnameLabel(link: string): string {
 }
 
 /**
- * iMessage-style rich link card. Falls back to a domain chip when the site
- * blocks unfurling (common for Booking.com).
+ * Rich link card. Falls back to a domain chip when the site blocks unfurling.
  */
-export function LinkPreviewCard({ tripId, link }: Props) {
+export function LinkPreviewCard({
+  tripId,
+  link,
+  compact,
+  compactSize = 128,
+}: Props) {
   const accent = useAccentColor();
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState<LinkPreview | null>(null);
@@ -70,9 +78,22 @@ export function LinkPreviewCard({ tripId, link }: Props) {
 
   if (!link?.trim()) return null;
 
+  const squareStyle = {
+    width: compactSize,
+    height: compactSize,
+    borderRadius: 20,
+  };
+
   if (loading && !preview) {
     return (
-      <View className="items-center rounded-card border border-line bg-card py-6">
+      <View
+        className={
+          compact
+            ? "items-center justify-center bg-accent-soft"
+            : "items-center rounded-[20px] bg-accent-soft py-6"
+        }
+        style={compact ? squareStyle : undefined}
+      >
         <ActivityIndicator size="small" color={accent} />
       </View>
     );
@@ -88,15 +109,42 @@ export function LinkPreviewCard({ tripId, link }: Props) {
     hostnameLabel(link);
   const openUrl = preview?.url || link;
 
+  if (compact) {
+    return (
+      <Pressable
+        onPress={() => openExternalUrl(openUrl)}
+        className="overflow-hidden bg-accent-soft"
+        style={squareStyle}
+      >
+        {preview?.imageUrl ? (
+          <Image
+            source={{ uri: preview.imageUrl }}
+            className="h-full w-full"
+            resizeMode="cover"
+          />
+        ) : (
+          <View className="h-full w-full items-center justify-center px-2">
+            <Text
+              className="text-center font-sans-medium text-xs text-accent"
+              numberOfLines={3}
+            >
+              {hostnameLabel(openUrl)}
+            </Text>
+          </View>
+        )}
+      </Pressable>
+    );
+  }
+
   return (
     <Pressable
       onPress={() => openExternalUrl(openUrl)}
-      className="overflow-hidden rounded-card border border-line bg-card"
+      className="overflow-hidden rounded-[20px] bg-card"
     >
       {preview?.imageUrl ? (
         <Image
           source={{ uri: preview.imageUrl }}
-          className="h-40 w-full bg-slate-100"
+          className="h-44 w-full bg-accent-soft"
           resizeMode="cover"
         />
       ) : null}
@@ -109,7 +157,7 @@ export function LinkPreviewCard({ tripId, link }: Props) {
             {subtitle}
           </Text>
         ) : null}
-        <Text className="font-sans text-xs uppercase tracking-wide text-muted">
+        <Text className="font-sans text-xs text-muted">
           {hostnameLabel(openUrl)}
         </Text>
       </View>

@@ -1,23 +1,25 @@
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   Text,
   View,
 } from "react-native";
 import { Link, Redirect, useFocusEffect } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
 import { InsetScreen } from "@/components/InsetScreen";
 import { TripCard } from "@/components/TripCard";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/providers/AuthProvider";
+import { NeutralThemeProvider } from "@/providers/TripThemeProvider";
 import { listTripsForUser } from "@/services/trips";
-import { BRAND } from "@/theme/palette";
+import { NEUTRAL } from "@/theme/palette";
 import type { Trip } from "@/types/models";
 
 export default function HomeScreen() {
-  const { user, loading, usingLocalMode, signOut } = useAuth();
+  const { user, loading, usingLocalMode } = useAuth();
   const [trips, setTrips] = useState<Trip[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -35,9 +37,11 @@ export default function HomeScreen() {
 
   if (loading) {
     return (
-      <View className="flex-1 items-center justify-center bg-canvas">
-        <ActivityIndicator color={BRAND.accent} />
-      </View>
+      <NeutralThemeProvider>
+        <View className="flex-1 items-center justify-center bg-canvas">
+          <ActivityIndicator color={NEUTRAL.accent} />
+        </View>
+      </NeutralThemeProvider>
     );
   }
 
@@ -50,6 +54,7 @@ export default function HomeScreen() {
   }
 
   return (
+    <NeutralThemeProvider>
     <InsetScreen top>
       <ScrollView
         className="flex-1 px-5"
@@ -65,17 +70,31 @@ export default function HomeScreen() {
           />
         }
       >
-        <View className="mb-6 mt-2">
-          <Text className="font-display text-4xl text-ink">Travel Book</Text>
-          <Text className="mt-2 font-sans text-base leading-6 text-muted">
-            Hey {user.displayName} — plan together, vote clearly, split fairly.
-          </Text>
-          {usingLocalMode ? (
-            <Text className="mt-3 font-sans text-sm text-terracotta">
-              Local demo mode — add Firebase keys in `.env` to sync across
-              devices.
+        <View className="mb-8 mt-2 flex-row items-start justify-between gap-3">
+          <View className="min-w-0 flex-1">
+            <Text className="font-sans text-base leading-6 text-muted">
+              Hey {user.displayName} — plan together, vote clearly, split fairly.
             </Text>
-          ) : null}
+            {usingLocalMode ? (
+              <Text className="mt-3 font-sans text-sm text-terracotta">
+                Local demo mode — add Firebase keys in `.env` to sync across
+                devices.
+              </Text>
+            ) : null}
+          </View>
+          <Link href="/profile" asChild>
+            <AnimatedPressable
+              accessibilityLabel="Edit profile"
+              hitSlop={8}
+              className="px-1 py-1"
+            >
+              <Ionicons
+                name="person-circle-outline"
+                size={32}
+                color={NEUTRAL.ink}
+              />
+            </AnimatedPressable>
+          </Link>
         </View>
 
         <View className="mb-6 flex-row gap-3">
@@ -91,19 +110,9 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        <View className="mb-6 flex-row items-center justify-between">
-          <Text className="font-sans text-sm text-muted">
-            Signed in as{" "}
-            <Text className="font-sans-medium text-ink">{user.displayName}</Text>
-          </Text>
-          <Pressable onPress={() => signOut().catch(console.error)}>
-            <Text className="font-sans-medium text-sm text-accent">Sign out</Text>
-          </Pressable>
-        </View>
-
         {trips.length === 0 ? (
           <View className="rounded-panel border border-line bg-card px-5 py-8">
-            <Text className="font-display text-xl text-ink">No trips yet</Text>
+            <Text className="font-sans-bold text-xl text-ink">No trips yet</Text>
             <Text className="mt-2 font-sans text-base leading-6 text-muted">
               Create your first trip and invite the group. Voting, agenda, and
               expense splitting are all free for trip one.
@@ -114,5 +123,6 @@ export default function HomeScreen() {
         )}
       </ScrollView>
     </InsetScreen>
+    </NeutralThemeProvider>
   );
 }

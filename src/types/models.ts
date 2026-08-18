@@ -139,6 +139,8 @@ export type Booking = {
 export type AgendaBlock = {
   id: string;
   title: string;
+  /** Optional category for icons and filters; unset on older blocks. */
+  type?: ProposalType | null;
   note?: string | null;
   /** 24h "HH:mm" used for sorting blocks within a day */
   time?: string | null;

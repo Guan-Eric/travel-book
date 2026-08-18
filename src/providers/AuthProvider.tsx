@@ -8,9 +8,13 @@ import {
 } from "react";
 import {
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
+  updateEmail,
+  updatePassword as firebaseUpdatePassword,
   updateProfile,
   type User,
 } from "firebase/auth";
@@ -46,9 +50,44 @@ type AuthContextValue = {
   signIn: (input: { email: string; password: string }) => Promise<AuthUser>;
   signOut: () => Promise<void>;
   setDisplayName: (name: string) => Promise<void>;
+  updateEmailAddress: (
+    email: string,
+    currentPassword: string
+  ) => Promise<void>;
+  updatePassword: (
+    currentPassword: string,
+    newPassword: string
+  ) => Promise<void>;
   completeOnboarding: (displayName: string) => Promise<void>;
   ensureSignedIn: () => Promise<AuthUser>;
 };
+
+function authErrorMessage(err: unknown): string {
+  const code =
+    typeof err === "object" && err && "code" in err
+      ? String((err as { code: string }).code)
+      : "";
+  switch (code) {
+    case "auth/wrong-password":
+    case "auth/invalid-credential":
+    case "auth/invalid-login-credentials":
+      return "Current password is incorrect.";
+    case "auth/email-already-in-use":
+      return "That email is already in use.";
+    case "auth/weak-password":
+      return "Use at least 6 characters.";
+    case "auth/requires-recent-login":
+      return "Enter your current password and try again.";
+    case "auth/invalid-email":
+      return "Enter a valid email.";
+    case "auth/missing-password":
+      return "Enter your current password.";
+    default:
+      return err instanceof Error
+        ? err.message.replace(/^Firebase:\s*/i, "").replace(/\s*\(.*\)$/, "")
+        : "Unknown error";
+  }
+}
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 const LOCAL_USER_KEY = "travelbook.local.user";
@@ -266,6 +305,69 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await firebaseSignOut(getFirebaseAuth());
         setUser(null);
         setProfile(null);
+      },
+      async updateEmailAddress(email: string, currentPassword: string) {
+        if (!user) throw new Error("Not signed in");
+        const normalized = email.trim().toLowerCase();
+        if (!normalized) throw new Error("Enter a valid email.");
+
+        if (!isFirebaseConfigured) {
+          const next = { ...user, email: normalized };
+          await AsyncStorage.setItem(LOCAL_USER_KEY, JSON.stringify(next));
+          const nextProfile = await ensureUserProfile({
+            uid: user.uid,
+            email: normalized,
+            displayName: user.displayName,
+          });
+          setProfile(nextProfile);
+          setUser({
+            ...next,
+            onboardingCompleted: nextProfile.onboardingCompleted,
+          });
+          return;
+        }
+
+        const auth = getFirebaseAuth();
+        const current = auth.currentUser;
+        if (!current?.email) throw new Error("Not signed in");
+        try {
+          const cred = EmailAuthProvider.credential(
+            current.email,
+            currentPassword
+          );
+          await reauthenticateWithCredential(current, cred);
+          await updateEmail(current, normalized);
+          const nextProfile = await ensureUserProfile({
+            uid: current.uid,
+            email: normalized,
+            displayName: current.displayName || user.displayName,
+          });
+          setProfile(nextProfile);
+          setUser(mapFirebaseUser(current, nextProfile));
+        } catch (err) {
+          throw new Error(authErrorMessage(err));
+        }
+      },
+      async updatePassword(currentPassword: string, newPassword: string) {
+        if (!user) throw new Error("Not signed in");
+        if (!isFirebaseConfigured) {
+          throw new Error(
+            "Passwords can only be changed when signed in with Firebase."
+          );
+        }
+        const auth = getFirebaseAuth();
+        const current = auth.currentUser;
+        if (!current?.email) throw new Error("Not signed in");
+        try {
+          const cred = EmailAuthProvider.credential(
+            current.email,
+            currentPassword
+          );
+          await reauthenticateWithCredential(current, cred);
+          await firebaseUpdatePassword(current, newPassword);
+        } catch (err) {
+          throw new Error(authErrorMessage(err));
+        }
       },
       async setDisplayName(name: string) {
         const trimmed = name.trim() || "Traveler";

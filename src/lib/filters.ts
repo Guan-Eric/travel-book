@@ -1,14 +1,9 @@
 import type { Booking, Proposal, ProposalType } from "@/types/models";
 import { matchesLegFilter } from "@/lib/legs";
 
-export type CategoryFilter = "all" | ProposalType;
-
 export type ProposalSort = "newest" | "mostLiked";
 
-export type LegFilter = "all" | string;
-
-export const CATEGORY_FILTERS: { value: CategoryFilter; label: string }[] = [
-  { value: "all", label: "All" },
+export const CATEGORY_OPTIONS: { value: ProposalType; label: string }[] = [
   { value: "hotel", label: "Hotel" },
   { value: "flight", label: "Transport" },
   { value: "activity", label: "Activity" },
@@ -24,10 +19,10 @@ export function supportScore(proposal: Proposal): number {
 
 export function filterByCategory<T extends { type: ProposalType }>(
   items: T[],
-  filter: CategoryFilter
+  types: ProposalType[]
 ): T[] {
-  if (filter === "all") return items;
-  return items.filter((item) => item.type === filter);
+  if (types.length === 0) return items;
+  return items.filter((item) => types.includes(item.type));
 }
 
 export function filterByLeg<
@@ -36,9 +31,11 @@ export function filterByLeg<
     fromLegId?: string | null;
     toLegId?: string | null;
   },
->(items: T[], legFilter: LegFilter): T[] {
-  if (legFilter === "all") return items;
-  return items.filter((item) => matchesLegFilter(item, legFilter));
+>(items: T[], legIds: string[]): T[] {
+  if (legIds.length === 0) return items;
+  return items.filter((item) =>
+    legIds.some((id) => matchesLegFilter(item, id))
+  );
 }
 
 export function sortProposals(
@@ -59,17 +56,17 @@ export function sortProposals(
 
 export function filterAndSortProposals(
   proposals: Proposal[],
-  filter: CategoryFilter,
+  types: ProposalType[],
   sort: ProposalSort,
-  legFilter: LegFilter = "all"
+  legIds: string[] = []
 ): Proposal[] {
   return sortProposals(
     filterByLeg(
       filterByCategory(
         proposals.filter((p) => p.status === "open"),
-        filter
+        types
       ),
-      legFilter
+      legIds
     ),
     sort
   );
@@ -77,8 +74,8 @@ export function filterAndSortProposals(
 
 export function filterBookings(
   bookings: Booking[],
-  filter: CategoryFilter,
-  legFilter: LegFilter = "all"
+  types: ProposalType[],
+  legIds: string[] = []
 ): Booking[] {
-  return filterByLeg(filterByCategory(bookings, filter), legFilter);
+  return filterByLeg(filterByCategory(bookings, types), legIds);
 }

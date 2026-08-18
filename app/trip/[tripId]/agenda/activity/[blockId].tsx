@@ -15,10 +15,10 @@ import {
 import { AddressField } from "@/components/AddressField";
 import { AttachmentsField } from "@/components/AttachmentsField";
 import { Field } from "@/components/Field";
+import { SelectField } from "@/components/SelectField";
 import { TimeField } from "@/components/TimeField";
 import { Button } from "@/components/ui";
 import { paramToString, useTripId } from "@/hooks/useTripId";
-import { extractAddressFromMapsLink } from "@/lib/links";
 import { useAuth } from "@/providers/AuthProvider";
 import { useAccentColor } from "@/providers/TripThemeProvider";
 import {
@@ -31,8 +31,15 @@ import {
   uploadAttachments,
   type PendingAttachment,
 } from "@/services/attachments";
-import { getTrip } from "@/services/trips";
-import type { AgendaBlock, AgendaDay } from "@/types/models";
+import type { AgendaBlock, AgendaDay, ProposalType } from "@/types/models";
+
+const AGENDA_TYPE_OPTIONS: { value: ProposalType | ""; label: string }[] = [
+  { value: "", label: "None (optional)" },
+  { value: "hotel", label: "Hotel" },
+  { value: "flight", label: "Transport" },
+  { value: "activity", label: "Activity" },
+  { value: "food", label: "Food" },
+];
 
 export default function AgendaActivityScreen() {
   const accent = useAccentColor();
@@ -42,10 +49,10 @@ export default function AgendaActivityScreen() {
   const { user } = useAuth();
   const [day, setDay] = useState<AgendaDay | null>(null);
   const [block, setBlock] = useState<AgendaBlock | null>(null);
-  const [cityHint, setCityHint] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState("");
+  const [type, setType] = useState<ProposalType | "">("");
   const [note, setNote] = useState("");
   const [time, setTime] = useState<string | null>(null);
   const [address, setAddress] = useState("");
@@ -54,10 +61,7 @@ export default function AgendaActivityScreen() {
 
   const load = useCallback(async () => {
     if (!blockId) return;
-    const [found, trip] = await Promise.all([
-      findAgendaBlock(tripId, blockId),
-      getTrip(tripId),
-    ]);
+    const found = await findAgendaBlock(tripId, blockId);
     if (!found) {
       setDay(null);
       setBlock(null);
@@ -66,14 +70,12 @@ export default function AgendaActivityScreen() {
     setDay(found.day);
     setBlock(found.block);
     setTitle(found.block.title);
+    setType(found.block.type ?? "");
     setNote(found.block.note ?? "");
     setTime(found.block.time ?? null);
     setAddress(found.block.address ?? "");
     setLink(found.block.link ?? "");
     setAttachments(pendingFromAttachments(found.block.attachments ?? []));
-    setCityHint(
-      trip?.legs.map((leg) => leg.city).filter(Boolean).join(", ") ?? ""
-    );
   }, [blockId, tripId]);
 
   useFocusEffect(
@@ -109,6 +111,7 @@ export default function AgendaActivityScreen() {
         blockId: block.id,
         changes: {
           title,
+          type: type || null,
           note: note || null,
           time,
           address: address || null,
@@ -168,14 +171,14 @@ export default function AgendaActivityScreen() {
   if (!day || !block) {
     return (
       <View className="flex-1 items-center justify-center bg-canvas">
-        <Text className="font-display text-xl text-ink">Activity not found</Text>
+        <Text className="font-sans-bold text-xl text-ink">Activity not found</Text>
       </View>
     );
   }
 
   return (
     <>
-      <Stack.Screen options={{ title: "Edit plan" }} />
+      <Stack.Screen options={{ title: "" }} />
       <ScrollView
         className="flex-1 bg-canvas px-5"
         contentContainerClassName="pb-12 pt-2"
@@ -187,25 +190,23 @@ export default function AgendaActivityScreen() {
             {day.date ? ` · ${day.date}` : ""}
           </Text>
           <Field label="Title" value={title} onChangeText={setTitle} />
+          <SelectField
+            label="Type"
+            value={type}
+            options={AGENDA_TYPE_OPTIONS}
+            onChange={setType}
+          />
           <TimeField label="Time" value={time} onChange={setTime} />
           <Field label="Notes" value={note} onChangeText={setNote} multiline />
           <AddressField
             value={address}
             onChange={setAddress}
-            tripId={tripId}
-            link={link}
-            queryHint={title}
-            cityHint={cityHint}
             disabled={saving}
           />
           <Field
             label="Link"
             value={link}
-            onChangeText={(text) => {
-              setLink(text);
-              const extracted = extractAddressFromMapsLink(text);
-              if (!address && extracted) setAddress(extracted);
-            }}
+            onChangeText={setLink}
             autoCapitalize="none"
           />
           <AttachmentsField

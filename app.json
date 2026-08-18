@@ -38,7 +38,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F7F5F2"
+          "backgroundColor": "#F7F5FB"
         }
       ],
       [
@@ -48,7 +48,31 @@
         }
       ],
       "expo-document-picker",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-sharing",
+        {
+          "ios": {
+            "enabled": true,
+            "activationRule": {
+              "supportsText": true,
+              "supportsWebUrlWithMaxCount": 1,
+              "supportsWebPageWithMaxCount": 1,
+              "supportsImageWithMaxCount": 4,
+              "supportsFileWithMaxCount": 4
+            }
+          },
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": [
+              "text/*",
+              "image/*",
+              "application/pdf"
+            ],
+            "multipleShareMimeTypes": ["image/*", "application/pdf"]
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

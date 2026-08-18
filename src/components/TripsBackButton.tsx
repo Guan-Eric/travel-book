@@ -9,7 +9,10 @@ export function TripsBackButton() {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Back to trips"
-      onPress={() => router.replace("/home")}
+      onPress={() => {
+        if (router.canGoBack()) router.back();
+        else router.replace("/home");
+      }}
       hitSlop={12}
       className="ml-1 mr-2 px-1 py-1"
     >

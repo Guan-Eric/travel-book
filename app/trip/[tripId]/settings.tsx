@@ -197,7 +197,7 @@ export default function TripSettingsScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: "Settings" }} />
+      <Stack.Screen options={{ title: "" }} />
       <ScrollView
         className="flex-1 bg-canvas px-5"
         contentContainerClassName="pb-12 pt-2"
@@ -238,7 +238,7 @@ export default function TripSettingsScreen() {
           <Text className="font-sans-medium text-sm uppercase tracking-wide text-muted">
             Invite
           </Text>
-          <Text className="mt-2 font-display text-3xl tracking-widest text-ink">
+          <Text className="mt-2 font-sans-bold text-3xl tracking-widest text-ink">
             {trip.inviteCode}
           </Text>
           <Text className="mt-2 font-sans text-sm text-muted">

@@ -64,8 +64,13 @@ export default function RootLayout() {
             <Stack.Screen name="sign-in" options={{ title: "Sign in" }} />
             <Stack.Screen name="onboarding" options={{ headerShown: false }} />
             <Stack.Screen name="home" options={{ headerShown: false }} />
-            <Stack.Screen name="trip/create" options={{ title: "New trip" }} />
-            <Stack.Screen name="trip/join" options={{ title: "Join trip" }} />
+            <Stack.Screen
+              name="profile"
+              options={{ title: "", headerBackTitle: "Trips" }}
+            />
+            <Stack.Screen name="share/index" options={{ title: "" }} />
+            <Stack.Screen name="trip/create" options={{ title: "" }} />
+            <Stack.Screen name="trip/join" options={{ title: "" }} />
             <Stack.Screen
               name="trip/[tripId]"
               options={{

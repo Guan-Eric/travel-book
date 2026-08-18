@@ -9,20 +9,25 @@ export default function AgendaStackLayout() {
         headerStyle: { backgroundColor: BRAND.canvas },
         headerTintColor: BRAND.ink,
         headerTitleStyle: { fontFamily: "DMSans_500Medium" },
+        headerBackTitle: "Agenda",
         contentStyle: { backgroundColor: BRAND.canvas },
       }}
     >
       <Stack.Screen
         name="index"
         options={{
+          headerShown: false,
           title: "Agenda",
-          headerLeft: () => null,
         }}
       />
-      <Stack.Screen name="[bookingId]" options={{ title: "Booking details" }} />
+      <Stack.Screen name="[bookingId]" options={{ title: "" }} />
+      <Stack.Screen
+        name="edit"
+        options={{ title: "", animation: "slide_from_right" }}
+      />
       <Stack.Screen
         name="activity/[blockId]"
-        options={{ title: "Activity details" }}
+        options={{ title: "" }}
       />
     </Stack>
   );

@@ -47,7 +47,10 @@ function categoryForType(type: BookingDraft["type"]): ExpenseCategory {
 export default function EditBookingScreen() {
   const accent = useAccentColor();
   const tripId = useTripId();
-  const params = useLocalSearchParams<{ bookingId?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    bookingId?: string | string[];
+    returnTo?: string | string[];
+  }>();
   const bookingId = paramToString(params.bookingId);
   const { user } = useAuth();
   const [trip, setTrip] = useState<Trip | null>(null);
@@ -208,7 +211,7 @@ export default function EditBookingScreen() {
         await updateBooking(tripId, bookingId, { expenseId: null });
       }
 
-      router.replace(`/trip/${tripId}/bookings/${bookingId}`);
+      router.back();
     } catch (error) {
       Alert.alert(
         "Could not update booking",
@@ -240,11 +243,14 @@ export default function EditBookingScreen() {
         legOptions={
           trip?.legs.map((leg) => ({ value: leg.id, label: leg.city })) ?? []
         }
+        tripStartDate={trip?.startDate}
+        tripEndDate={trip?.endDate}
+        legs={trip?.legs ?? []}
       />
       <AttachmentsField attachments={attachments} onChange={setAttachments} />
       {trip && Number(draft.cost) > 0 ? (
         <View className="mb-4 rounded-panel border border-line bg-card p-4">
-          <Text className="mb-3 font-display text-xl text-ink">
+          <Text className="mb-3 font-sans-bold text-xl text-ink">
             Trip expense
           </Text>
           <ExpenseSplitFields

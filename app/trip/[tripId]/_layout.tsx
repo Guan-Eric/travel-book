@@ -1,13 +1,8 @@
-import { useEffect } from "react";
 import { Pressable } from "react-native";
-import { Redirect, Tabs, useLocalSearchParams, useRouter, useSegments } from "expo-router";
+import { Redirect, Tabs, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { TripsBackButton } from "@/components/TripsBackButton";
 import { TripIdProvider, paramToString, useTripId } from "@/hooks/useTripId";
-import {
-  TripModeProvider,
-  useTripModeContext,
-} from "@/providers/TripModeProvider";
 import {
   TripThemeProvider,
   useAccentColor,
@@ -16,23 +11,7 @@ import { BRAND } from "@/theme/palette";
 
 function TripTabs() {
   const accent = useAccentColor();
-  const tripId = useTripId();
   const router = useRouter();
-  const segments = useSegments();
-  const { mode, ready } = useTripModeContext();
-  const planning = mode === "planning";
-
-  useEffect(() => {
-    if (!ready) return;
-    const path = segments.join("/");
-    if (planning && path.includes("expenses")) {
-      router.replace(`/trip/${tripId}`);
-    } else if (!planning && path.includes("proposals")) {
-      router.replace(`/trip/${tripId}`);
-    }
-  }, [mode, planning, ready, router, segments, tripId]);
-
-  if (!ready) return null;
 
   return (
     <Tabs
@@ -47,6 +26,9 @@ function TripTabs() {
         tabBarStyle: {
           backgroundColor: BRAND.card,
           borderTopColor: BRAND.line,
+          borderTopWidth: 0.5,
+          elevation: 0,
+          shadowOpacity: 0,
         },
         tabBarLabelStyle: { fontFamily: "DMSans_500Medium", fontSize: 11 },
       }}
@@ -70,6 +52,7 @@ function TripTabs() {
         options={{
           title: "Settings",
           href: null,
+          headerTitle: "",
           headerLeft: () => (
             <Pressable
               onPress={() => router.back()}
@@ -91,7 +74,6 @@ function TripTabs() {
         options={{
           title: "Vote",
           headerShown: false,
-          href: planning ? undefined : null,
           tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
               name={focused ? "heart" : "heart-outline"}
@@ -105,7 +87,7 @@ function TripTabs() {
         name="expenses"
         options={{
           title: "Money",
-          href: planning ? null : undefined,
+          headerShown: false,
           tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
               name={focused ? "wallet" : "wallet-outline"}
@@ -155,9 +137,7 @@ export default function TripTabsLayout() {
   return (
     <TripIdProvider tripId={tripId}>
       <TripThemeProvider tripId={tripId}>
-        <TripModeProvider tripId={tripId}>
-          <TripTabs />
-        </TripModeProvider>
+        <TripTabs />
       </TripThemeProvider>
     </TripIdProvider>
   );

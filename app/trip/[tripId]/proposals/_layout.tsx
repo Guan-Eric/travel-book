@@ -9,18 +9,19 @@ export default function ProposalsStackLayout() {
         headerStyle: { backgroundColor: BRAND.canvas },
         headerTintColor: BRAND.ink,
         headerTitleStyle: { fontFamily: "DMSans_500Medium" },
+        headerBackTitle: "Vote",
         contentStyle: { backgroundColor: BRAND.canvas },
       }}
     >
       <Stack.Screen
         name="index"
         options={{
-          title: "Proposals",
-          headerLeft: () => null,
+          headerShown: false,
+          title: "Vote",
         }}
       />
-      <Stack.Screen name="new" options={{ title: "New proposal" }} />
-      <Stack.Screen name="[proposalId]" options={{ title: "Proposal" }} />
+      <Stack.Screen name="new" options={{ title: "" }} />
+      <Stack.Screen name="[proposalId]" options={{ title: "" }} />
     </Stack>
   );
 }

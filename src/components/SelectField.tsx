@@ -28,12 +28,12 @@ export function SelectField<T extends string>({
   );
 
   return (
-    <View className="mb-4 gap-2">
+    <View className="mb-5 gap-1.5">
       <Text className="font-sans-medium text-sm text-muted">{label}</Text>
       <Pressable
         disabled={disabled}
         onPress={() => setOpen(true)}
-        className={`flex-row items-center justify-between rounded-card border border-line bg-card px-4 py-3.5 ${
+        className={`flex-row items-center justify-between border-b border-line bg-transparent px-0 py-3 ${
           disabled ? "opacity-40" : ""
         }`}
       >
@@ -55,7 +55,7 @@ export function SelectField<T extends string>({
             className="rounded-t-panel bg-canvas px-5 pb-10 pt-4"
             onPress={(e) => e.stopPropagation()}
           >
-            <Text className="mb-3 font-display text-xl text-ink">{label}</Text>
+            <Text className="mb-3 font-sans-bold text-xl text-ink">{label}</Text>
             <ScrollView className="max-h-80">
               {options.map((option) => {
                 const active = option.value === value;

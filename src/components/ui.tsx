@@ -31,10 +31,10 @@ export function Button({
     <AnimatedPressable
       accessibilityRole="button"
       disabled={disabled}
-      className={`rounded-card px-5 py-3.5 ${base} ${disabled ? "opacity-40" : ""} ${className}`}
+      className={`rounded-full px-6 py-[18px] ${base} ${disabled ? "opacity-40" : ""} ${className}`}
       {...props}
     >
-      <Text className={`text-center font-sans-medium text-base ${text}`}>
+      <Text className={`text-center font-sans-bold text-[16px] ${text}`}>
         {label}
       </Text>
     </AnimatedPressable>
@@ -49,8 +49,10 @@ export function SectionHeader({
   subtitle?: string;
 }) {
   return (
-    <View className="mb-4 gap-1">
-      <Text className="font-display text-2xl text-ink">{title}</Text>
+    <View className="mb-6 gap-1">
+      <Text className="font-sans-bold text-3xl tracking-tight text-ink">
+        {title}
+      </Text>
       {subtitle ? (
         <Text className="font-sans text-base leading-6 text-muted">
           {subtitle}

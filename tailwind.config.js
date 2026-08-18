@@ -5,10 +5,10 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        canvas: "#F5F2F9",
-        ink: "#1C1A17",
-        muted: "#6B6560",
-        line: "#E8E4DE",
+        canvas: "#F7F5FB",
+        ink: "#1A1523",
+        muted: "#7A7485",
+        line: "#EAE6F0",
         card: "#FFFCFA",
         // Runtime-overridable via NativeWind vars() (RGB channels)
         accent: "rgb(var(--color-accent) / <alpha-value>)",

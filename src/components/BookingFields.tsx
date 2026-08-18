@@ -3,9 +3,8 @@ import { DateField } from "@/components/DateField";
 import { Field } from "@/components/Field";
 import { SelectField } from "@/components/SelectField";
 import { TimeField } from "@/components/TimeField";
-import { extractAddressFromMapsLink } from "@/lib/links";
+import type { ProposalType, TripLeg } from "@/types/models";
 import { isTransportType } from "@/lib/legs";
-import type { ProposalType } from "@/types/models";
 
 const TYPE_OPTIONS: { value: ProposalType; label: string }[] = [
   { value: "hotel", label: "Hotel" },
@@ -37,19 +36,57 @@ type Props = {
   tripId: string;
   cityHint?: string;
   legOptions?: { value: string; label: string }[];
+  /** Trip-level date bounds (YMD). */
+  tripStartDate?: string | null;
+  tripEndDate?: string | null;
+  legs?: TripLeg[];
 };
+
+function ymdToDate(ymd?: string | null): Date | undefined {
+  if (!ymd) return undefined;
+  return new Date(`${ymd}T00:00:00`);
+}
+
+function maxYmd(a?: string | null, b?: string | null): string | null {
+  if (a && b) return a >= b ? a : b;
+  return a ?? b ?? null;
+}
+
+function minYmd(a?: string | null, b?: string | null): string | null {
+  if (a && b) return a <= b ? a : b;
+  return a ?? b ?? null;
+}
 
 export function BookingFields({
   value,
   onChange,
   lockedType,
   legOptions = [],
+  tripStartDate,
+  tripEndDate,
+  legs = [],
 }: Props) {
   const set = <K extends keyof BookingDraft>(
     key: K,
     next: BookingDraft[K]
   ) => onChange({ ...value, [key]: next });
   const transport = isTransportType(value.type);
+
+  const boundLegId = transport ? value.fromLegId : value.legId;
+  const boundLeg = legs.find((leg) => leg.id === boundLegId);
+
+  const rangeStart =
+    boundLeg?.startDate || tripStartDate || null;
+  const rangeEnd = boundLeg?.endDate || tripEndDate || null;
+
+  const startMin = ymdToDate(rangeStart);
+  const startMax = ymdToDate(
+    minYmd(value.endDate, rangeEnd) ?? rangeEnd
+  );
+  const endMin = ymdToDate(
+    maxYmd(value.startDate, rangeStart) ?? rangeStart
+  );
+  const endMax = ymdToDate(rangeEnd);
 
   return (
     <>
@@ -115,14 +152,7 @@ export function BookingFields({
       <Field
         label="Booking link"
         value={value.link}
-        onChangeText={(text) => {
-          const extracted = extractAddressFromMapsLink(text);
-          onChange({
-            ...value,
-            link: text,
-            address: value.address || extracted || "",
-          });
-        }}
+        onChangeText={(text) => set("link", text)}
         autoCapitalize="none"
         keyboardType="url"
         placeholder="https://"
@@ -136,7 +166,15 @@ export function BookingFields({
               : "Scheduled date"
         }
         value={value.startDate}
-        onChange={(date) => set("startDate", date)}
+        onChange={(date) => {
+          const next = { ...value, startDate: date };
+          if (next.endDate && date && next.endDate < date) {
+            next.endDate = date;
+          }
+          onChange(next);
+        }}
+        minimumDate={startMin}
+        maximumDate={startMax}
       />
       <TimeField
         label={
@@ -155,11 +193,8 @@ export function BookingFields({
             label={value.type === "hotel" ? "Check-out date" : "Arrival date"}
             value={value.endDate}
             onChange={(date) => set("endDate", date)}
-            minimumDate={
-              value.startDate
-                ? new Date(`${value.startDate}T00:00:00`)
-                : undefined
-            }
+            minimumDate={endMin}
+            maximumDate={endMax}
           />
           <TimeField
             label={value.type === "hotel" ? "Check-out time" : "Arrival time"}

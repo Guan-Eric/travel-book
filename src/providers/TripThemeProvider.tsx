@@ -12,6 +12,7 @@ import { vars } from "nativewind";
 import { getTrip } from "@/services/trips";
 import {
   BRAND,
+  NEUTRAL,
   derivePalette,
   themeVars,
   type ThemePalette,
@@ -28,6 +29,16 @@ const defaultPalette = derivePalette(null);
 
 export function AppThemeProvider({ children }: { children: ReactNode }) {
   const style = useMemo(() => vars(themeVars(defaultPalette)), []);
+  return (
+    <View style={[{ flex: 1 }, style]} className="flex-1">
+      {children}
+    </View>
+  );
+}
+
+/** Black / grey accent for screens outside a trip. */
+export function NeutralThemeProvider({ children }: { children: ReactNode }) {
+  const style = useMemo(() => vars(themeVars(NEUTRAL)), []);
   return (
     <View style={[{ flex: 1 }, style]} className="flex-1">
       {children}

@@ -7,6 +7,7 @@ import { DateField } from "@/components/DateField";
 import { Field } from "@/components/Field";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/providers/AuthProvider";
+import { NeutralThemeProvider } from "@/providers/TripThemeProvider";
 import { createTrip } from "@/services/trips";
 import { createId } from "@/lib/ids";
 import { BRAND } from "@/theme/palette";
@@ -45,7 +46,7 @@ export default function CreateTripScreen() {
     try {
       const authUser = user ?? (await ensureSignedIn());
       const legs = cities
-        .split(",")
+        .split(/[\s,]+/)
         .map((c) => c.trim())
         .filter(Boolean)
         .map((city) => ({
@@ -82,12 +83,13 @@ export default function CreateTripScreen() {
   }
 
   return (
+    <NeutralThemeProvider>
     <ScrollView
       className="flex-1 bg-canvas px-5"
       contentContainerClassName="pb-12 pt-2"
       keyboardShouldPersistTaps="handled"
     >
-      <Text className="mb-6 font-sans text-base leading-6 text-muted">
+      <Text className="mb-8 font-sans text-base leading-6 text-muted">
         Start with a name, a few cities, and optional dates. You can invite the
         group next.
       </Text>
@@ -102,8 +104,12 @@ export default function CreateTripScreen() {
         label="Cities / legs"
         value={cities}
         onChangeText={setCities}
-        placeholder="Lisbon, Porto"
+        placeholder={"Lisbon Porto\nor one city per line"}
+        multiline
       />
+      <Text className="-mt-2 mb-4 font-sans text-sm text-muted">
+        Separate cities with spaces, commas, or new lines.
+      </Text>
 
       <DateField
         label="Start date"
@@ -147,5 +153,6 @@ export default function CreateTripScreen() {
         disabled={saving}
       />
     </ScrollView>
+    </NeutralThemeProvider>
   );
 }

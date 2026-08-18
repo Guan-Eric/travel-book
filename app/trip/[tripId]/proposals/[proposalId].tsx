@@ -20,7 +20,6 @@ import { SelectField } from "@/components/SelectField";
 import { Button } from "@/components/ui";
 import { useTripId, paramToString } from "@/hooks/useTripId";
 import { supportScore } from "@/lib/filters";
-import { extractAddressFromMapsLink } from "@/lib/links";
 import { useAuth } from "@/providers/AuthProvider";
 import { useAccentColor } from "@/providers/TripThemeProvider";
 import {
@@ -52,7 +51,6 @@ export default function ProposalDetailScreen() {
   const proposalId = paramToString(params.proposalId);
   const { user } = useAuth();
   const [proposal, setProposal] = useState<Proposal | null>(null);
-  const [cityHint, setCityHint] = useState("");
   const [legs, setLegs] = useState<{ value: string; label: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [comment, setComment] = useState("");
@@ -78,9 +76,6 @@ export default function ProposalDetailScreen() {
       getTrip(tripId),
     ]);
     setProposal(nextProposal);
-    setCityHint(
-      trip?.legs.map((leg) => leg.city).filter(Boolean).join(", ") ?? ""
-    );
     setLegs(
       trip?.legs.map((leg) => ({ value: leg.id, label: leg.city })) ?? []
     );
@@ -170,7 +165,7 @@ export default function ProposalDetailScreen() {
   if (!proposal) {
     return (
       <View className="flex-1 items-center justify-center bg-canvas px-6">
-        <Text className="font-display text-xl text-ink">Proposal not found</Text>
+        <Text className="font-sans-bold text-xl text-ink">Proposal not found</Text>
       </View>
     );
   }
@@ -183,7 +178,7 @@ export default function ProposalDetailScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: proposal.title }} />
+      <Stack.Screen options={{ title: "" }} />
       <ScrollView
         className="flex-1 bg-canvas px-5"
         contentContainerClassName="pb-12 pt-2"
@@ -247,20 +242,12 @@ export default function ProposalDetailScreen() {
             <Field
               label="Link"
               value={editLink}
-              onChangeText={(text) => {
-                setEditLink(text);
-                const extracted = extractAddressFromMapsLink(text);
-                if (!editAddress && extracted) setEditAddress(extracted);
-              }}
+              onChangeText={setEditLink}
               autoCapitalize="none"
             />
             <AddressField
               value={editAddress}
               onChange={setEditAddress}
-              tripId={tripId}
-              link={editLink}
-              queryHint={editTitle}
-              cityHint={cityHint}
               disabled={saving}
             />
             <Field
@@ -274,6 +261,7 @@ export default function ProposalDetailScreen() {
               value={editNotes}
               onChangeText={setEditNotes}
               multiline
+              variant="box"
             />
             <AttachmentsField
               attachments={editAttachments}
@@ -298,7 +286,7 @@ export default function ProposalDetailScreen() {
             <Text className="font-sans text-xs uppercase tracking-wide text-muted">
               {proposal.type} · {proposal.status}
             </Text>
-            <Text className="mt-2 font-display text-3xl text-ink">
+            <Text className="mt-2 font-sans-bold text-3xl text-ink">
               {proposal.title}
             </Text>
             <Text className="mt-2 font-sans text-base text-muted">
@@ -397,6 +385,7 @@ export default function ProposalDetailScreen() {
           onChangeText={setComment}
           placeholder="Thoughts for the group"
           multiline
+          variant="box"
         />
         <Button
           label={saving ? "Posting…" : "Post comment"}

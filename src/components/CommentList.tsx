@@ -20,7 +20,10 @@ export function CommentList({
   return (
     <>
       {comments.map((comment) => (
-        <View key={comment.id} className="mb-3 rounded-card bg-card px-4 py-3">
+        <View
+          key={comment.id}
+          className="mb-3 rounded-card border border-line bg-card px-4 py-3"
+        >
           <View className="flex-row items-baseline justify-between gap-3">
             <Text className="flex-1 font-sans-medium text-sm text-ink">
               {comment.authorName}

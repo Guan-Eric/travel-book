@@ -14,6 +14,7 @@ import type {
   AgendaDay,
   Attachment,
   Booking,
+  ProposalType,
   Trip,
 } from "@/types/models";
 
@@ -284,6 +285,7 @@ export async function addAgendaBlock(input: {
   tripId: string;
   dayId: string;
   title: string;
+  type?: ProposalType | null;
   note?: string | null;
   time?: string | null;
   timeHint?: string | null;
@@ -299,6 +301,7 @@ export async function addAgendaBlock(input: {
   const block: AgendaBlock = {
     id: createId("blk"),
     title: input.title.trim(),
+    type: input.type ?? null,
     note: input.note ?? null,
     time: input.time ?? null,
     timeHint: input.timeHint ?? null,
@@ -319,7 +322,7 @@ export async function updateAgendaBlock(input: {
   changes: Partial<
     Pick<
       AgendaBlock,
-      "title" | "note" | "time" | "address" | "link" | "attachments"
+      "title" | "type" | "note" | "time" | "address" | "link" | "attachments"
     >
   >;
 }): Promise<AgendaBlock> {

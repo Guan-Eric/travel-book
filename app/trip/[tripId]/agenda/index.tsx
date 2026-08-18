@@ -3,10 +3,13 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Field } from "@/components/Field";
+import { InsetScreen } from "@/components/InsetScreen";
+import { SelectField } from "@/components/SelectField";
 import { TimeField, formatTimeDisplay } from "@/components/TimeField";
 import { Button } from "@/components/ui";
 import { useTripId } from "@/hooks/useTripId";
 import { routeLabel } from "@/lib/legs";
+import { agendaBlockIconName } from "@/lib/typeIcons";
 import { useAccentColor } from "@/providers/TripThemeProvider";
 import {
   addAgendaBlock,
@@ -16,15 +19,25 @@ import {
 } from "@/services/agenda";
 import { listBookings } from "@/services/bookings";
 import { getTrip } from "@/services/trips";
-import type { AgendaDay, Trip } from "@/types/models";
+import type { AgendaDay, Booking, ProposalType, Trip } from "@/types/models";
+
+const AGENDA_TYPE_OPTIONS: { value: ProposalType | ""; label: string }[] = [
+  { value: "", label: "None (optional)" },
+  { value: "hotel", label: "Hotel" },
+  { value: "flight", label: "Transport" },
+  { value: "activity", label: "Activity" },
+  { value: "food", label: "Food" },
+];
 
 export default function AgendaScreen() {
   const tripId = useTripId();
   const accent = useAccentColor();
   const [trip, setTrip] = useState<Trip | null>(null);
+  const [bookings, setBookings] = useState<Booking[]>([]);
   const [days, setDays] = useState<AgendaDay[]>([]);
   const [dayLabel, setDayLabel] = useState("");
   const [blockTitle, setBlockTitle] = useState("");
+  const [blockType, setBlockType] = useState<ProposalType | "">("");
   const [blockTime, setBlockTime] = useState<string | null>(null);
   const [addingDayId, setAddingDayId] = useState<string | null>(null);
 
@@ -36,6 +49,7 @@ export default function AgendaScreen() {
     if (!nextTrip) return;
     const data = await syncAgendaFromTrip(nextTrip, bookings);
     setTrip(nextTrip);
+    setBookings(bookings);
     setDays(data);
   }, [tripId]);
 
@@ -46,6 +60,7 @@ export default function AgendaScreen() {
   );
 
   return (
+    <InsetScreen top bottom={false}>
     <ScrollView className="flex-1 bg-canvas px-5" contentContainerClassName="pb-12 pt-2">
       <Text className="mb-4 font-sans text-base leading-6 text-muted">
         Trip days are created from your dates. Confirmed bookings appear
@@ -83,7 +98,7 @@ export default function AgendaScreen() {
             key={agendaDay.id}
             className="mb-5 rounded-panel border border-line bg-card p-4"
           >
-            <Text className="font-display text-xl text-ink">
+            <Text className="font-sans-bold text-xl text-ink">
               {agendaDay.dayLabel}
             </Text>
             {agendaDay.date ? (
@@ -109,6 +124,7 @@ export default function AgendaScreen() {
                 Boolean(block.fromLegId || block.toLegId) &&
                 (block.title.startsWith("Depart:") ||
                   block.title.startsWith("Arrive:"));
+              const iconName = agendaBlockIconName(block, bookings);
               return (
                 <Pressable
                   key={block.id}
@@ -141,9 +157,17 @@ export default function AgendaScreen() {
                     </Text>
                   </View>
                   <View className="flex-1">
-                    <Text className="font-sans-medium text-base text-ink">
-                      {block.title}
-                    </Text>
+                    <View className="flex-row items-start gap-2">
+                      <Ionicons
+                        name={iconName}
+                        size={18}
+                        color={accent}
+                        style={{ marginTop: 2 }}
+                      />
+                      <Text className="min-w-0 flex-1 font-sans-medium text-base text-ink">
+                        {block.title}
+                      </Text>
+                    </View>
                     {route ? (
                       <Text className="mt-1 font-sans text-xs uppercase tracking-wide text-accent">
                         {transportLink ? `Transport · ${route}` : route}
@@ -172,6 +196,12 @@ export default function AgendaScreen() {
                   onChangeText={setBlockTitle}
                   placeholder="Morning museum"
                 />
+                <SelectField
+                  label="Type"
+                  value={blockType}
+                  options={AGENDA_TYPE_OPTIONS}
+                  onChange={setBlockType}
+                />
                 <TimeField label="Time" value={blockTime} onChange={setBlockTime} />
                 <View className="gap-2">
                   <Button
@@ -183,10 +213,12 @@ export default function AgendaScreen() {
                         tripId,
                         dayId: agendaDay.id,
                         title: blockTitle,
+                        type: blockType || null,
                         time: blockTime,
                       });
                       const block = created.blocks[created.blocks.length - 1];
                       setBlockTitle("");
+                      setBlockType("");
                       setBlockTime(null);
                       setAddingDayId(null);
                       await load();
@@ -203,6 +235,7 @@ export default function AgendaScreen() {
                     variant="ghost"
                     onPress={() => {
                       setBlockTitle("");
+                      setBlockType("");
                       setBlockTime(null);
                       setAddingDayId(null);
                     }}
@@ -213,6 +246,7 @@ export default function AgendaScreen() {
               <Pressable
                 onPress={() => {
                   setBlockTitle("");
+                  setBlockType("");
                   setBlockTime(null);
                   setAddingDayId(agendaDay.id);
                 }}
@@ -234,5 +268,6 @@ export default function AgendaScreen() {
         </Text>
       )}
     </ScrollView>
+    </InsetScreen>
   );
 }

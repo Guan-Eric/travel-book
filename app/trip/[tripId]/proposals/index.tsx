@@ -9,23 +9,24 @@ import {
 import { Link, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
-import { CategoryChips } from "@/components/CategoryChips";
-import { LegChips } from "@/components/LegChips";
+import { FilterDropdown } from "@/components/FilterDropdown";
+import { InsetScreen } from "@/components/InsetScreen";
+import { LinkPreviewCard } from "@/components/LinkPreviewCard";
 import { Button } from "@/components/ui";
 import { useTripId } from "@/hooks/useTripId";
 import {
+  CATEGORY_OPTIONS,
   filterAndSortProposals,
   supportScore,
-  type CategoryFilter,
-  type LegFilter,
   type ProposalSort,
 } from "@/lib/filters";
-import { routeLabel, typeLabel } from "@/lib/legs";
+import { routeLabel, sortLegsByDate, typeLabel } from "@/lib/legs";
+import { itemIconName } from "@/lib/typeIcons";
 import { useAuth } from "@/providers/AuthProvider";
 import { useAccentColor } from "@/providers/TripThemeProvider";
 import { castVote, listProposals } from "@/services/proposals";
 import { getTrip } from "@/services/trips";
-import type { Proposal, TripLeg } from "@/types/models";
+import type { Proposal, ProposalType, TripLeg } from "@/types/models";
 
 export default function ProposalsListScreen() {
   const accent = useAccentColor();
@@ -36,13 +37,13 @@ export default function ProposalsListScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [category, setCategory] = useState<CategoryFilter>("all");
-  const [legFilter, setLegFilter] = useState<LegFilter>("all");
+  const [types, setTypes] = useState<ProposalType[]>([]);
+  const [legIds, setLegIds] = useState<string[]>([]);
   const [sort, setSort] = useState<ProposalSort>("newest");
 
   const visibleProposals = useMemo(
-    () => filterAndSortProposals(proposals, category, sort, legFilter),
-    [proposals, category, sort, legFilter]
+    () => filterAndSortProposals(proposals, types, sort, legIds),
+    [proposals, types, sort, legIds]
   );
 
   const load = useCallback(async () => {
@@ -74,17 +75,19 @@ export default function ProposalsListScreen() {
 
   if (loading) {
     return (
-      <View className="flex-1 items-center justify-center bg-canvas">
-        <ActivityIndicator color={accent} />
-      </View>
+      <InsetScreen top bottom={false}>
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator color={accent} />
+        </View>
+      </InsetScreen>
     );
   }
 
   return (
-    <View className="flex-1 bg-canvas">
+    <InsetScreen top bottom={false}>
       <ScrollView
         className="flex-1 px-5"
-        contentContainerClassName="pb-28 pt-2"
+        contentContainerClassName="pb-28 pt-3"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -99,41 +102,39 @@ export default function ProposalsListScreen() {
           />
         }
       >
-        <Text className="mb-4 font-sans text-base leading-6 text-muted">
-          Browse ideas, heart the ones you like, and open a proposal to discuss.
-          Confirm winners as bookings when the group is ready.
+        <Text className="mb-6 font-sans text-base leading-6 text-muted">
+          Heart ideas you like. Open one to discuss or confirm.
         </Text>
 
-        <CategoryChips value={category} onChange={setCategory} />
-        <LegChips legs={legs} value={legFilter} onChange={setLegFilter} />
-
-        <View className="mb-4 flex-row gap-2">
-          {(
-            [
-              ["newest", "Newest"],
-              ["mostLiked", "Most liked"],
-            ] as const
-          ).map(([value, label]) => {
-            const active = sort === value;
-            return (
-              <AnimatedPressable
-                key={value}
-                onPress={() => setSort(value)}
-                scaleTo={0.94}
-                className={`rounded-full px-3.5 py-2 ${
-                  active ? "bg-ink" : "bg-card border border-line"
-                }`}
-              >
-                <Text
-                  className={`font-sans-medium text-sm ${
-                    active ? "text-white" : "text-ink"
-                  }`}
-                >
-                  {label}
-                </Text>
-              </AnimatedPressable>
-            );
-          })}
+        <View className="mb-5 flex-row flex-wrap gap-2">
+          <FilterDropdown
+            multiple
+            title="Type"
+            values={types}
+            options={CATEGORY_OPTIONS}
+            onChange={setTypes}
+          />
+          {legs.length > 0 ? (
+            <FilterDropdown
+              multiple
+              title="City"
+              values={legIds}
+              options={sortLegsByDate(legs).map((leg) => ({
+                value: leg.id,
+                label: leg.city,
+              }))}
+              onChange={setLegIds}
+            />
+          ) : null}
+          <FilterDropdown
+            title="Sort"
+            value={sort}
+            options={[
+              { value: "newest", label: "Newest" },
+              { value: "mostLiked", label: "Most liked" },
+            ]}
+            onChange={setSort}
+          />
         </View>
 
         {error ? (
@@ -141,8 +142,10 @@ export default function ProposalsListScreen() {
         ) : null}
 
         {visibleProposals.length === 0 ? (
-          <View className="rounded-panel border border-line bg-card px-5 py-8">
-            <Text className="font-display text-xl text-ink">No proposals yet</Text>
+          <View className="rounded-[24px] bg-white px-5 py-10">
+            <Text className="font-sans-bold text-xl text-ink">
+              No proposals yet
+            </Text>
             <Text className="mt-2 font-sans text-base leading-6 text-muted">
               Suggest a hotel, transport, activity, or restaurant for the group
               to vote on.
@@ -158,71 +161,95 @@ export default function ProposalsListScreen() {
             return (
               <View
                 key={p.id}
-                className="mb-4 rounded-panel border border-line bg-card p-4"
+                className="mb-3 overflow-hidden rounded-[24px] bg-white px-4 py-4"
               >
                 <Link href={`/trip/${tripId}/proposals/${p.id}`} asChild>
-                  <AnimatedPressable>
-                    <Text className="font-sans text-xs uppercase tracking-wide text-muted">
-                      {typeLabel(p.type)} · {p.status}
-                      {sort === "mostLiked" ? ` · ${likes} liked` : ""}
-                    </Text>
-                    <Text className="mt-1 font-display text-xl text-ink">
-                      {p.title}
-                    </Text>
-                    {route ? (
-                      <Text className="mt-1 font-sans text-sm text-accent">
-                        {route}
+                  <AnimatedPressable className="flex-row items-start gap-4">
+                    <View className="min-w-0 flex-1 justify-center py-0.5">
+                      <Text className="font-sans-medium text-xs text-muted">
+                        {typeLabel(p.type)}
+                        {p.status !== "open" ? ` · ${p.status}` : ""}
                       </Text>
-                    ) : null}
-                    {p.price != null ? (
-                      <Text className="mt-1 font-sans text-base text-muted">
-                        ${p.price.toFixed(2)}
+                      <Text
+                        className="mt-1.5 font-sans-bold text-[20px] leading-7 text-ink"
+                        numberOfLines={2}
+                      >
+                        {p.title}
                       </Text>
-                    ) : null}
-                    <Text className="mt-1 font-sans text-sm text-muted">
-                      by {p.createdByName}
-                      {p.comments.length
-                        ? ` · ${p.comments.length} comment${p.comments.length === 1 ? "" : "s"}`
-                        : ""}
-                    </Text>
-                    <Text className="mt-2 font-sans text-sm text-accent">
-                      View details →
-                    </Text>
+                      {route ? (
+                        <Text className="mt-1 font-sans text-sm text-accent">
+                          {route}
+                        </Text>
+                      ) : null}
+                      <View className="mt-2 flex-row flex-wrap items-center gap-x-2 gap-y-1">
+                        {p.price != null ? (
+                          <Text className="font-sans-medium text-base text-ink">
+                            ${p.price.toFixed(0)}
+                          </Text>
+                        ) : null}
+                        <Text className="font-sans text-sm text-muted">
+                          {p.createdByName}
+                        </Text>
+                      </View>
+                    </View>
+                    {p.link ? (
+                      <LinkPreviewCard
+                        tripId={tripId}
+                        link={p.link}
+                        compact
+                        compactSize={132}
+                      />
+                    ) : (
+                      <View className="h-[132px] w-[132px] items-center justify-center rounded-[20px] bg-accent-soft">
+                        <Ionicons
+                          name={itemIconName({
+                            type: p.type,
+                            title: p.title,
+                            note: p.notes,
+                            address: p.address,
+                          })}
+                          size={28}
+                          color={accent}
+                        />
+                      </View>
+                    )}
                   </AnimatedPressable>
                 </Link>
 
-                <AnimatedPressable
-                  onPress={() => onToggleLike(p.id).catch(console.error)}
-                  scaleTo={0.94}
-                  className={`mt-3 flex-row items-center gap-2 self-start rounded-full px-3.5 py-2 ${
-                    liked ? "bg-accent" : "bg-accent-soft"
-                  }`}
-                  hitSlop={8}
-                >
-                  <Ionicons
-                    name={liked ? "heart" : "heart-outline"}
-                    size={18}
-                    color={liked ? "#FFFFFF" : accent}
-                  />
-                  <Text
-                    className={`font-sans-medium text-sm ${
-                      liked ? "text-white" : "text-accent"
+                <View className="mt-3 flex-row items-center border-t border-line pt-3">
+                  <AnimatedPressable
+                    onPress={() => onToggleLike(p.id).catch(console.error)}
+                    scaleTo={0.94}
+                    className={`flex-row items-center gap-2 rounded-full px-3.5 py-2 ${
+                      liked ? "bg-accent" : "bg-accent-soft"
                     }`}
+                    hitSlop={8}
                   >
-                    {likes}
-                  </Text>
-                </AnimatedPressable>
+                    <Ionicons
+                      name={liked ? "heart" : "heart-outline"}
+                      size={18}
+                      color={liked ? "#FFFFFF" : accent}
+                    />
+                    <Text
+                      className={`font-sans-medium text-sm ${
+                        liked ? "text-white" : "text-accent"
+                      }`}
+                    >
+                      {likes}
+                    </Text>
+                  </AnimatedPressable>
+                </View>
               </View>
             );
           })
         )}
       </ScrollView>
 
-      <View className="absolute bottom-0 left-0 right-0 border-t border-line bg-canvas px-5 pb-8 pt-3">
+      <View className="absolute bottom-0 left-0 right-0 bg-canvas/95 px-5 pb-8 pt-3">
         <Link href={`/trip/${tripId}/proposals/new`} asChild>
           <Button label="New proposal" />
         </Link>
       </View>
-    </View>
+    </InsetScreen>
   );
 }

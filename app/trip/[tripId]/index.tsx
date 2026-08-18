@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Image,
   Pressable,
   ScrollView,
   Share,
@@ -10,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams, Stack, useRouter } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 import { AnimatedPressable } from "@/components/AnimatedPressable";
 import { ColorPicker } from "@/components/ColorPicker";
@@ -17,8 +19,7 @@ import { DateField } from "@/components/DateField";
 import { Field } from "@/components/Field";
 import { Button } from "@/components/ui";
 import { createId } from "@/lib/ids";
-import { sortLegsByDate } from "@/hooks/useTripMode";
-import { useTripModeContext } from "@/providers/TripModeProvider";
+import { sortLegsByDate } from "@/lib/legs";
 import { useAccentColor, useTripTheme } from "@/providers/TripThemeProvider";
 import { getTrip, updateTrip } from "@/services/trips";
 import { BRAND } from "@/theme/palette";
@@ -120,10 +121,12 @@ export default function TripOverviewScreen() {
   const [editDatesTbd, setEditDatesTbd] = useState(false);
   const [editLegs, setEditLegs] = useState<TripLeg[]>([]);
   const [editAccentColor, setEditAccentColor] = useState<string>(BRAND.accent);
+  const [editCoverPhotoUri, setEditCoverPhotoUri] = useState<string | null>(
+    null
+  );
   const [newCity, setNewCity] = useState("");
   const accent = useAccentColor();
   const { setAccentOverride } = useTripTheme();
-  const { mode, setMode, refreshTrip } = useTripModeContext();
 
   const load = useCallback(async () => {
     if (!tripId) return;
@@ -147,6 +150,7 @@ export default function TripOverviewScreen() {
     setEditDatesTbd(trip.datesTbd);
     setEditLegs(sortLegsByDate(trip.legs.map((leg) => ({ ...leg }))));
     setEditAccentColor(trip.accentColor ?? BRAND.accent);
+    setEditCoverPhotoUri(trip.coverPhotoUri ?? null);
     setNewCity("");
     setEditing(true);
   }
@@ -214,10 +218,11 @@ export default function TripOverviewScreen() {
         datesTbd: editDatesTbd,
         legs: sortLegsByDate(editLegs),
         accentColor: editAccentColor,
+        coverPhotoUri: editCoverPhotoUri,
       });
       setTrip(updated);
       setAccentOverride(updated.accentColor ?? BRAND.accent);
-      await refreshTrip();
+      await load();
       setEditing(false);
     } catch (error) {
       Alert.alert(
@@ -240,7 +245,7 @@ export default function TripOverviewScreen() {
   if (!trip) {
     return (
       <View className="flex-1 items-center justify-center bg-canvas px-6">
-        <Text className="font-display text-xl text-ink">Trip not found</Text>
+        <Text className="font-sans-bold text-xl text-ink">Trip not found</Text>
       </View>
     );
   }
@@ -296,59 +301,44 @@ export default function TripOverviewScreen() {
         contentContainerClassName="pb-16 pt-2"
         keyboardShouldPersistTaps="handled"
       >
-        <View className="mb-8 overflow-hidden rounded-panel bg-accent px-6 py-7">
-          <Text className="font-sans text-xs uppercase tracking-[0.2em] text-accent-soft">
-            Your trip
-          </Text>
-          <Text className="mt-3 font-display text-[34px] leading-10 text-white">
-            {trip.name}
-          </Text>
-          <View className="mt-4 flex-row flex-wrap items-center gap-2">
-            <View className="rounded-full bg-white/15 px-3 py-1.5">
-              <Text className="font-sans-medium text-xs text-white">
-                {mode === "planning" ? "Planning" : "On trip"}
-              </Text>
-            </View>
-            {dateLabel ? (
+        <View
+          className={`mb-8 overflow-hidden rounded-[28px] ${
+            trip.coverPhotoUri ? "" : "bg-accent"
+          }`}
+        >
+          {trip.coverPhotoUri ? (
+            <>
+              <Image
+                source={{ uri: trip.coverPhotoUri }}
+                className="absolute inset-0 h-full w-full"
+                resizeMode="cover"
+              />
+              <View className="absolute inset-0 bg-black/35" />
+            </>
+          ) : null}
+          <View className="px-6 py-8">
+            <Text className="font-sans text-xs uppercase tracking-[0.18em] text-white/80">
+              Your trip
+            </Text>
+            <Text className="mt-3 font-sans-bold text-3xl tracking-tight text-white">
+              {trip.name}
+            </Text>
+            <View className="mt-4 flex-row flex-wrap items-center gap-2">
+              {dateLabel ? (
+                <View className="rounded-full bg-white/15 px-3 py-1.5">
+                  <Text className="font-sans-medium text-xs text-white">
+                    {dateLabel}
+                  </Text>
+                </View>
+              ) : null}
               <View className="rounded-full bg-white/15 px-3 py-1.5">
                 <Text className="font-sans-medium text-xs text-white">
-                  {dateLabel}
+                  {trip.members.length} member
+                  {trip.members.length === 1 ? "" : "s"}
                 </Text>
               </View>
-            ) : null}
-            <View className="rounded-full bg-white/15 px-3 py-1.5">
-              <Text className="font-sans-medium text-xs text-white">
-                {trip.members.length} member
-                {trip.members.length === 1 ? "" : "s"}
-              </Text>
             </View>
           </View>
-        </View>
-
-        <View className="mb-5 rounded-panel border border-line bg-card p-5">
-          <View className="flex-row items-center justify-between gap-3">
-            <View className="flex-1 pr-3">
-              <Text className="font-sans-medium text-sm uppercase tracking-wide text-muted">
-                Mode
-              </Text>
-              <Text className="mt-1 font-sans text-sm leading-5 text-muted">
-                {mode === "planning"
-                  ? "Vote & plan — Money is hidden."
-                  : "On the trip — Vote is hidden, Money is available."}
-              </Text>
-            </View>
-            <Switch
-              value={mode === "traveling"}
-              onValueChange={(on) =>
-                setMode(on ? "traveling" : "planning").catch(console.error)
-              }
-              trackColor={{ false: BRAND.line, true: accent }}
-              thumbColor="#FFFFFF"
-            />
-          </View>
-          <Text className="mt-2 font-sans-medium text-sm text-ink">
-            {mode === "traveling" ? "On trip" : "Planning"}
-          </Text>
         </View>
 
         {editing ? (
@@ -510,6 +500,33 @@ export default function TripOverviewScreen() {
               }}
             />
 
+            <View className="mb-4 mt-4 flex-row gap-3">
+              <View className="flex-1">
+                <Button
+                  label={editCoverPhotoUri ? "Cover set ✓" : "Cover photo"}
+                  variant={editCoverPhotoUri ? "primary" : "secondary"}
+                  onPress={async () => {
+                    const result = await ImagePicker.launchImageLibraryAsync({
+                      mediaTypes: ["images"],
+                      quality: 0.85,
+                    });
+                    if (!result.canceled && result.assets[0]) {
+                      setEditCoverPhotoUri(result.assets[0].uri);
+                    }
+                  }}
+                />
+              </View>
+              {editCoverPhotoUri ? (
+                <View className="flex-1">
+                  <Button
+                    label="Remove cover"
+                    variant="ghost"
+                    onPress={() => setEditCoverPhotoUri(null)}
+                  />
+                </View>
+              ) : null}
+            </View>
+
             <View className="mt-4">
               <ColorPicker
                 value={editAccentColor}
@@ -546,7 +563,7 @@ export default function TripOverviewScreen() {
                       key={leg.id}
                       className="w-[48%] rounded-card border border-accent/15 bg-accent-soft px-3.5 py-3.5"
                     >
-                      <Text className="font-display text-lg text-ink">
+                      <Text className="font-sans-bold text-lg text-ink">
                         {leg.city}
                       </Text>
                       {legDates ? (
@@ -570,7 +587,7 @@ export default function TripOverviewScreen() {
           <Text className="font-sans-medium text-sm uppercase tracking-wide text-muted">
             Invite code
           </Text>
-          <Text className="mt-2 font-display text-2xl text-ink">
+          <Text className="mt-2 font-sans-bold text-2xl text-ink">
             {trip.inviteCode}
           </Text>
           <Text className="mt-2 font-sans text-sm leading-5 text-muted">

@@ -252,11 +252,14 @@ export default function NewBookingScreen() {
         legOptions={
           trip?.legs.map((leg) => ({ value: leg.id, label: leg.city })) ?? []
         }
+        tripStartDate={trip?.startDate}
+        tripEndDate={trip?.endDate}
+        legs={trip?.legs ?? []}
       />
       <AttachmentsField attachments={attachments} onChange={setAttachments} />
       {trip && Number(draft.cost) > 0 ? (
         <View className="mb-4 rounded-panel border border-line bg-card p-4">
-          <Text className="mb-3 font-display text-xl text-ink">
+          <Text className="mb-3 font-sans-bold text-xl text-ink">
             Add to trip expenses
           </Text>
           <Text className="mb-4 font-sans text-sm leading-5 text-muted">

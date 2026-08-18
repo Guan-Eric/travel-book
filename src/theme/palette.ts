@@ -1,4 +1,4 @@
-/** Brand colors from the Travel Book app icon. */
+/** Brand colors from the Travel Book app icon — pastel Wealthsimple-like shell. */
 export const BRAND = {
   /** Deep plum — primary / buttons / active states */
   accent: "#482A68",
@@ -6,10 +6,11 @@ export const BRAND = {
   lavender: "#A797CE",
   /** Soft wash derived from lavender */
   accentSoft: "#EDE8F5",
-  canvas: "#F5F2F9",
-  ink: "#1C1A17",
-  muted: "#6B6560",
-  line: "#E8E4DE",
+  /** Airy canvas (slightly cooler / lighter) */
+  canvas: "#F7F5FB",
+  ink: "#1A1523",
+  muted: "#7A7485",
+  line: "#EAE6F0",
   card: "#FFFCFA",
 } as const;
 
@@ -37,6 +38,14 @@ export type ThemePalette = {
   /** Space-separated RGB channels for NativeWind / Tailwind alpha */
   accentRgb: string;
   accentSoftRgb: string;
+};
+
+/** Pre-trip chrome (home / create / join) — ink on grey, not plum. */
+export const NEUTRAL: ThemePalette = {
+  accent: "#111111",
+  accentSoft: "#F0F0F0",
+  accentRgb: "17 17 17",
+  accentSoftRgb: "240 240 240",
 };
 
 function clampByte(n: number): number {

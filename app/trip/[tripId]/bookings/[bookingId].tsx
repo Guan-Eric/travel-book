@@ -11,6 +11,7 @@ import {
   Stack,
   useFocusEffect,
   useLocalSearchParams,
+  useSegments,
 } from "expo-router";
 import { AddressLink } from "@/components/AddressLink";
 import { AttachmentsGallery } from "@/components/AttachmentsGallery";
@@ -53,6 +54,8 @@ function DetailRow({
 export default function BookingDetailsScreen() {
   const accent = useAccentColor();
   const tripId = useTripId();
+  const segments = useSegments();
+  const fromAgenda = segments.some((segment) => segment === "agenda");
   const params = useLocalSearchParams<{
     bookingId?: string | string[];
   }>();
@@ -94,7 +97,7 @@ export default function BookingDetailsScreen() {
   if (!booking) {
     return (
       <View className="flex-1 items-center justify-center bg-canvas">
-        <Text className="font-display text-xl text-ink">Booking not found</Text>
+        <Text className="font-sans-bold text-xl text-ink">Booking not found</Text>
       </View>
     );
   }
@@ -104,7 +107,7 @@ export default function BookingDetailsScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: booking.title }} />
+      <Stack.Screen options={{ title: "" }} />
       <ScrollView
         className="flex-1 bg-canvas px-5"
         contentContainerClassName="pb-12 pt-2"
@@ -114,7 +117,7 @@ export default function BookingDetailsScreen() {
           {typeLabel(booking.type)}
           {booking.proposalId ? " · picked by the group" : ""}
         </Text>
-        <Text className="mb-2 mt-2 font-display text-3xl text-ink">
+        <Text className="mb-2 mt-2 font-sans-bold text-3xl text-ink">
           {booking.title}
         </Text>
         {route ? (
@@ -178,8 +181,14 @@ export default function BookingDetailsScreen() {
             variant="secondary"
             onPress={() =>
               router.push({
-                pathname: "/trip/[tripId]/bookings/edit",
-                params: { tripId, bookingId: booking.id },
+                pathname: fromAgenda
+                  ? "/trip/[tripId]/agenda/edit"
+                  : "/trip/[tripId]/bookings/edit",
+                params: {
+                  tripId,
+                  bookingId: booking.id,
+                  returnTo: fromAgenda ? "agenda" : "bookings",
+                },
               })
             }
           />
@@ -205,7 +214,9 @@ export default function BookingDetailsScreen() {
                         router.replace(
                           booking.proposalId
                             ? `/trip/${tripId}/proposals`
-                            : `/trip/${tripId}/bookings`
+                            : fromAgenda
+                              ? `/trip/${tripId}/agenda`
+                              : `/trip/${tripId}/bookings`
                         );
                       } catch (error) {
                         Alert.alert(
@@ -232,6 +243,7 @@ export default function BookingDetailsScreen() {
           value={comment}
           onChangeText={setComment}
           multiline
+          variant="box"
         />
         <Button
           label={saving ? "Posting…" : "Post comment"}
